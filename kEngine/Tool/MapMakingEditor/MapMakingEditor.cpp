@@ -17,6 +17,9 @@
 #include "Renderer/Mesh/ModelGroup.h"
 #include "Renderer/Mesh/VertexIndex.h"
 
+#include "Tool/MapBulider/Reader/MapReader.h"
+
+
 #ifdef USE_IMGUI
 namespace {
 	constexpr int kDefaultMapW = 40;
@@ -26,6 +29,20 @@ namespace {
 	constexpr const char* kJsonFilter = "JSON (*.json)\0*.json\0";
 
 	using CellList = std::vector<std::pair<int, int>>;
+
+	/// 移行用：TileMapData（int）→ MapGrid（Cell）。標識はまだ無い
+	///  - 編集器の中身を MapGrid にしたら消す
+	MapGrid ToMapGrid(const TileMapData& map, const std::string& mapDataName) {
+		MapGrid grid;
+		grid.name = map.name;
+		grid.mapDataName = mapDataName;
+		grid.cells.resize(map.Height());
+		for (int y = 0; y < map.Height(); ++y) {
+			grid.cells[y].reserve(map.Row[y].size());
+			for (int id : map.Row[y]) grid.cells[y].push_back(Cell{ id });
+		}
+		return grid;
+	}
 
 	/// 四角：2マスを角とする範囲。filled = false なら外周だけ
 	CellList RectCells(int x0, int y0, int x1, int y1, bool filled) {
@@ -38,6 +55,25 @@ namespace {
 			}
 		}
 		return out;
+	}
+
+	/// 種類の autoAdd 標識をマスに付ける
+	void AddAutoProps(Cell& cell, const MapData* data) {
+		const MapUnit* unit = data ? data->FindUnit(cell.id) : nullptr;
+		if (!unit) return;                                     // 空白・MapData に無い番号 → 何も付かない
+		for (const auto& p : unit->props) {
+			if (p.autoAdd && !p.name.empty()) cell.SetProp(p.name, p.value);
+		}
+	}
+
+	/// マスに物件を置く：別の種類になったら標識を全部消して、新しい種類の autoAdd を付ける
+	/// 戻り値：変わったら true
+	bool PlaceUnit(Cell& cell, int id, const MapData* data) {
+		Cell next{ id };
+		AddAutoProps(next, data);
+		if (cell.id == next.id && cell.props == next.props) return false;
+		cell = std::move(next);
+		return true;
 	}
 
 	/// 楕円：範囲に内接。filled = false なら「中にあって、上下左右のどれかが外」のマスだけ
@@ -66,8 +102,8 @@ namespace {
 	}
 
 	/// 塗りつぶし：(sx, sy) と同じ番号で上下左右につながっている所を value に。変えたマス数を返す
-	int FloodFill(TileMapData& map, int sx, int sy, int value) {
-		const int target = map.Row[sy][sx];
+	int FloodFill(MapGrid& map, int sx, int sy, int value, const MapData* data) {
+		const int target = map.cells[sy][sx].id;
 		if (target == value) return 0;                      // 同じ番号で塗ると無限に続くので何もしない
 
 		int count = 0;
@@ -75,8 +111,8 @@ namespace {
 		while (!stack.empty()) {
 			const auto [x, y] = stack.back();
 			stack.pop_back();
-			if (!map.InBounds(x, y) || map.Row[y][x] != target) continue;
-			map.Row[y][x] = value;
+			if (!map.InBounds(x, y) || map.cells[y][x].id != target) continue;
+			PlaceUnit(map.cells[y][x], value, data);     // 種類が変わる → 標識を消して autoAdd を付ける
 			++count;
 			stack.push_back({ x + 1, y });
 			stack.push_back({ x - 1, y });
@@ -94,7 +130,7 @@ namespace {
 		return Vector3{ (x + 0.5f) * sp.x, (height - 1 - y + 0.5f) * sp.y, 0.0f };
 	}
 
-	bool ScreenToCell(const ImVec2& mouse, const Matrix4x4& toScreen, const TileMapData& map, const Vector2& sp, int& outX, int& outY) {
+	bool ScreenToCell(const ImVec2& mouse, const Matrix4x4& toScreen, const MapGrid& map, const Vector2& sp, int& outX, int& outY) {
 		const Matrix4x4 toWorld = Inverse(toScreen);
 		Vector3 nearP = viewFinalTransform(Vector3{ mouse.x, mouse.y, 0.0f }, toWorld);
 		Vector3 farP = viewFinalTransform(Vector3{ mouse.x, mouse.y, 1.0f }, toWorld);
@@ -497,8 +533,9 @@ void MapMakingEditor::ChangeUnitId(MapData& data, int oldId, int newId) {
 	for (auto& m : mapList_) {
 		if (m.mapDataName != data.dataName) continue;
 		bool touched = false;
-		for (auto& row : m.tileMapData.Row) {
-			for (int& v : row) {
+		for (auto& row : m.tileMapData.cells) {
+			for (Cell& c : row) {
+				int& v = c.id;
 				if (v == oldId) { v = newId; touched = true; } else if (v == newId) { v = oldId; touched = true; }
 			}
 		}
@@ -508,7 +545,7 @@ void MapMakingEditor::ChangeUnitId(MapData& data, int oldId, int newId) {
 	else if (paintUnitId_ == newId) paintUnitId_ = oldId;
 }
 
-void MapMakingEditor::FocusMapCamera(const TileMapData& map, const Vector2& sp) {
+void MapMakingEditor::FocusMapCamera(const MapGrid& map, const Vector2& sp) {
 	const float w = map.Width() * sp.x;
 	const float h = map.Height() * sp.y;
 	const float dist = (std::max)(w * 1.03f, h * 1.37f) * 1.05f + (std::max)(sp.x, sp.y);
@@ -566,7 +603,8 @@ void MapMakingEditor::ImGuiMapListWindow(ImVec2 size, ImVec2* outputSize, ImVec2
 			FileManager::ToSafeFileName(m.tileMapData.name) + ".csv", "Save Map CSV");
 		if (path.empty()) break;
 
-		if (m.tileMapData.ExportCsv(path, m.mapDataName)) {
+		m.tileMapData.mapDataName = m.mapDataName;
+		if (MapReader::WriteMapGrid(path, m.tileMapData)) {
 			m.savePath = path;
 			m.isSaved = true;
 			debugText_ += "Map saved: " + path + "\n";
@@ -581,13 +619,16 @@ void MapMakingEditor::ImGuiMapListWindow(ImVec2 size, ImVec2* outputSize, ImVec2
 		if (path.empty()) break;
 
 		MapInfo m{};
-		std::string dataName;
-		if (!m.tileMapData.ImportCsv(path, &dataName)) {
+		MapGrid grid;
+		if (!MapReader::ReadMapGrid(path, grid)) {
 			debugText_ += "Load Error: " + path + "\n";
 			break;
 		}
+		m.tileMapData = grid;
 		m.tileMapData.name = std::filesystem::path(path).stem().string();
+
 		/// csv に名前が無ければ、今選んでいる MapData を使う
+		std::string dataName = grid.mapDataName;
 		if (dataName.empty() && currentMapDataIndex_ >= 0 && currentMapDataIndex_ < (int)mapDataList_.size()) {
 			dataName = mapDataList_[currentMapDataIndex_].dataName;
 		}
@@ -634,7 +675,7 @@ void MapMakingEditor::ImGuiMapListWindow(ImVec2 size, ImVec2* outputSize, ImVec2
 void MapMakingEditor::SelectMap(int index) {
 	currentMapIndex_ = index;
 	selectMode_ = SelectModeForMME::TileMap;
-	const TileMapData& map = mapList_[index].tileMapData;
+	const MapGrid& map = mapList_[index].tileMapData;
 	mapResizeBuf_[0] = map.Width();
 	mapResizeBuf_[1] = map.Height();
 }
@@ -824,6 +865,13 @@ nlohmann::json MapMakingEditor::UnitToJson(const MapUnit& u, const std::string& 
 	j["isDirectTile"] = u.isDirectTile;
 	j["previewColor"] = JsonHelper::V4ToJson(u.previewColor);
 
+	/// 種類の標識
+	j["props"] = nlohmann::json::array();
+	for (const auto& p : u.props) {
+		if (p.name.empty()) continue;                                         // 名前の無い物は書かない
+		j["props"].push_back({ { "name", p.name },{ "value", p.value },{ "autoAdd", p.autoAdd } });
+	}
+
 	nlohmann::json model;                       // handle は保存しない（起動ごとに変わる）
 	if (u.engineModel != EngineModelType::None) {
 		model["type"] = "engine";
@@ -855,6 +903,14 @@ MapUnit MapMakingEditor::JsonToUnit(const nlohmann::json& j, const std::string& 
 	u.name = j.value("name", std::string("NewUnit"));
 	u.isDirectTile = j.value("isDirectTile", true);
 	if (j.contains("previewColor")) u.previewColor = JsonHelper::JsonToV4(j["previewColor"]);
+	/// 種類の標識（古いファイルには無い → 空のまま）
+	for (const auto& pj : j.value("props", nlohmann::json::array())) {
+		UnitProp p;
+		p.name = pj.value("name", std::string());
+		p.value = pj.value("value", 0.0f);
+		p.autoAdd = pj.value("autoAdd", false);
+		if (!p.name.empty()) u.props.push_back(p);
+	}
 	if (j.contains("transform"))    u.transform = JsonHelper::JsonToTransform(j["transform"]);
 	bool texturePathEmpty = true;
 	if (j.contains("material")) {
@@ -965,7 +1021,8 @@ bool MapMakingEditor::SaveProject(const std::string& projectPath) {
 	std::set<std::string> usedMap;
 	for (auto& m : mapList_) {
 		const std::string file = "Maps/" + MakeUniqueName(usedMap, FileManager::ToSafeFileName(m.tileMapData.name)) + ".csv";
-		if (!m.tileMapData.ExportCsv((root / file).string(), m.mapDataName)) {
+		m.tileMapData.mapDataName = m.mapDataName;
+		if (!MapReader::WriteMapGrid((root / file).string(), m.tileMapData)) {
 			debugText_ += "Save Error: " + file + "\n";
 			return false;
 		}
@@ -1005,8 +1062,10 @@ bool MapMakingEditor::LoadProject(const std::string& projectPath) {
 	for (const auto& f : project.value("maps", nlohmann::json::array())) {
 		const std::string full = (root / f.get<std::string>()).string();
 		MapInfo m{};
-		if (m.tileMapData.ImportCsv(full, &m.mapDataName)) {
-			m.tileMapData.name = std::filesystem::path(full).stem().string();
+		MapGrid grid;
+		if (MapReader::ReadMapGrid(full, grid)) {
+			m.tileMapData = grid;
+			m.mapDataName = grid.mapDataName;
 			m.savePath = full;
 			m.isSaved = true;
 			maps.push_back(std::move(m));
@@ -1998,6 +2057,60 @@ bool MapMakingEditor::ImGuiVariableValue(Variable& v) {
 	return ImGui::IsItemEdited();
 }
 
+void MapMakingEditor::ImGuiCellProperties(MapInfo& info) {
+	MapGrid& map = info.tileMapData;
+	if (!map.InBounds(selCellX_, selCellY_)) {
+		ImGui::TextDisabled("Click a cell (no tool) to select.");
+		return;
+	}
+	Cell& cell = map.cells[selCellY_][selCellX_];
+	ImGui::Text("Cell (%d, %d)   id = %d", selCellX_, selCellY_, cell.id);
+	ImGui::Separator();
+
+	/// 標識の一覧：名前 / 値 / 消す
+	const float nameW = ImGui::GetContentRegionAvail().x * 0.5f;
+	int removeIndex = -1;
+	for (int i = 0; i < (int)cell.props.size(); ++i) {
+		auto& [name, value] = cell.props[i];
+		ImGui::PushID(i);
+		ImGui::SetNextItemWidth(nameW);
+		if (ImGui::InputText("##name", &name)) {
+			name.erase(std::remove(name.begin(), name.end(), ','), name.end());   // csv の区切りなので ',' は使えない
+			info.isSaved = false;
+		}
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 30.0f);
+		if (ImGui::InputFloat("##value", &value)) info.isSaved = false;
+		ImGui::SameLine();
+		if (ImGui::SmallButton("x")) removeIndex = i;
+		ImGui::PopID();
+	}
+	/// ループの外で消す（回している途中で消さない）
+	if (removeIndex >= 0) {
+		cell.props.erase(cell.props.begin() + removeIndex);
+		info.isSaved = false;
+	}
+
+	/// 追加：名前は prop, prop2, prop3 ...（被らないように）
+	if (ImGui::Button("Add")) {
+		std::string name = "prop";
+		for (int n = 2; std::any_of(cell.props.begin(), cell.props.end(), [&](const auto& p) { return p.first == name; }); ++n) {
+			name = "prop" + std::to_string(n);
+		}
+		cell.props.emplace_back(name, 0.0f);
+		info.isSaved = false;
+	}
+
+	/// 同じ名前が 2 つあると、読む時は前の方しか使われない → 警告
+	for (size_t i = 0; i < cell.props.size(); ++i) {
+		for (size_t j = i + 1; j < cell.props.size(); ++j) {
+			if (cell.props[i].first == cell.props[j].first) {
+				ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Duplicate name: %s", cell.props[i].first.c_str());
+			}
+		}
+	}
+}
+
 void MapMakingEditor::ImGuiSharedVariablesSection(MapMakerAsset& maker) {
 	if (!ImGui::CollapsingHeader("Shared", ImGuiTreeNodeFlags_DefaultOpen)) return;
 
@@ -2159,7 +2272,7 @@ void MapMakingEditor::ImGuiRightMenuBar() {
 	float window3Y = w2Pos.y + w2Size.y;
 	ImVec2 w3Pos;
 	ImVec2 w3Size;
-	w3Size.y = io.DisplaySize.y - window3Y - debugLogH - titleH;
+	w3Size.y = io.DisplaySize.y - window3Y - debugLogH - titleH - cellPropsH_;
 	const float detailTargetH = w3Size.y;
 
 	SetNextWindowPosLocal(ImVec2(io.DisplaySize.x - rightInspectorWidth_, window3Y));
@@ -2226,14 +2339,28 @@ void MapMakingEditor::ImGuiRightMenuBar() {
 
 	ImGui::End();
 
+	// ===== Cell Properties（Map Detail の下）=====
+	float window4Y = w3Pos.y + w3Size.y;
+	float newCellPropsH = 0.0f;
+	if (showMapDetail && currentMapIndex_ >= 0 && currentMapIndex_ < (int)mapList_.size()) {
+		SetNextWindowPosLocal(ImVec2(io.DisplaySize.x - rightInspectorWidth_, window4Y));
+		ImGui::SetNextWindowSize(ImVec2(rightInspectorWidth_, 0));
+		ImGui::Begin("Cell Properties", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
+		ImGuiCellProperties(mapList_[currentMapIndex_]);
+		cellPropsH_ = ImGui::GetWindowSize().y;
+		ImGui::End();
+		newCellPropsH = cellPropsH_;
+	} else {
+		cellPropsH_ = 0.0f;                  // 出していない時は場所を取らない
+	}
 
 	// ===== Inspector Details =====
-	float window4Y = w3Pos.y + w3Size.y;
+	float window5Y = window4Y + newCellPropsH;
 	float mainBottomY = io.DisplaySize.y;
-	float secondHeight = mainBottomY - window4Y;
+	float secondHeight = mainBottomY - window5Y;
 	if (secondHeight < 0) secondHeight = 0;
 
-	SetNextWindowPosLocal(ImVec2(io.DisplaySize.x - rightInspectorWidth_, window4Y));
+	SetNextWindowPosLocal(ImVec2(io.DisplaySize.x - rightInspectorWidth_, window5Y));
 	ImGui::SetNextWindowSize(ImVec2(rightInspectorWidth_, secondHeight));
 	ImGui::Begin("Debug Log",
 		nullptr,
@@ -2534,14 +2661,9 @@ void MapMakingEditor::ImGuiMapNewWindow() {
 			// Add Map 動作
 			MapInfo newMap{};
 
-			newMap.tileMapData = TileMapData{};
+			newMap.tileMapData = MapGrid{};
 			newMap.tileMapData.name = newName_;
-			for (int y = 0; y < newMapSize_[1]; ++y) {
-				for (int x = 0; x < newMapSize_[0]; ++x) {
-					newMap.tileMapData.Column.push_back(0);
-				}
-				newMap.tileMapData.ColumnPush();
-			}
+			newMap.tileMapData.Resize(newMapSize_[0], newMapSize_[1], 0);
 
 			newMap.isSaved = false;
 			newMap.savePath = saveFilePath_;
@@ -2829,6 +2951,52 @@ void MapMakingEditor::ImGuiMapUnitDetail(MapData& data, float targetHeight) {
 		changed |= ImGuiWidgets::MaterialConfigEditor(unit.material, true, false);
 	}
 
+	/// ---------------- Properties（種類の標識） ---------------- ///
+	///  Auto：ON ならこの物件を塗ったマスに自動で付く（看板の番号など）/ OFF は種類だけ（硬さなど）
+	if (ImGui::CollapsingHeader("Properties", ImGuiTreeNodeFlags_DefaultOpen)) {
+		int removeIndex = -1;
+		for (int i = 0; i < (int)unit.props.size(); ++i) {
+			UnitProp& p = unit.props[i];
+			ImGui::PushID(i);
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
+			if (ImGui::InputText("##name", &p.name)) {
+				p.name.erase(std::remove(p.name.begin(), p.name.end(), ','), p.name.end());   // csv の区切りなので ',' は使えない
+				changed = true;
+			}
+			ImGui::SameLine();
+			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 80.0f);
+			changed |= ImGui::InputFloat("##value", &p.value);
+			ImGui::SameLine();
+			changed |= ImGui::Checkbox("Auto", &p.autoAdd);
+			ImGui::SetItemTooltip("ON : 塗ったマスに自動で付く\nOFF: 種類だけに持つ");
+			ImGui::SameLine();
+			if (ImGui::SmallButton("x")) removeIndex = i;
+			ImGui::PopID();
+		}
+		/// ループの外で消す
+		if (removeIndex >= 0) {
+			unit.props.erase(unit.props.begin() + removeIndex);
+			changed = true;
+		}
+
+		/// 追加：名前は prop, prop2, prop3 ...（被らないように）
+		if (ImGui::Button("Add##unitProp")) {
+			std::string name = "prop";
+			for (int n = 2; unit.FindProp(name); ++n) name = "prop" + std::to_string(n);
+			unit.props.push_back({ name, 0.0f, false });
+			changed = true;
+		}
+
+		/// 同じ名前：読む時は後ろの方が使われる → 警告
+		for (size_t i = 0; i < unit.props.size(); ++i) {
+			for (size_t j = i + 1; j < unit.props.size(); ++j) {
+				if (unit.props[i].name == unit.props[j].name) {
+					ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "Duplicate name: %s", unit.props[i].name.c_str());
+				}
+			}
+		}
+	}
+
 	ImGui::PopID();
 	ImGui::EndChild();       // PushID → BeginChild の逆順で閉じる
 
@@ -2925,7 +3093,7 @@ void MapMakingEditor::ReadRightPanelDrag(float setH, float topY) {
 	if (std::fabs(now.x - rightInspectorWidth_) > 0.5f) rightWidthRatio_ = std::clamp(now.x / io.DisplaySize.x, 0.1f, 0.45f);
 	/// 高さ：Details の下の端 → 残りが Debug Log
 	if (std::fabs(now.y - setH) > 0.5f) {
-		const float logH = io.DisplaySize.y - topY - now.y - ImGui::GetFrameHeight();
+		const float logH = io.DisplaySize.y - topY - now.y - cellPropsH_ - ImGui::GetFrameHeight();
 		rightLogRatio_ = std::clamp(logH / io.DisplaySize.y, 0.05f, 0.6f);
 	}
 }
@@ -3189,7 +3357,7 @@ void MapMakingEditor::InputVector4(const char* label, Vector4& vec) {
 void MapMakingEditor::ImGuiMapDetail(MapInfo& info) {
 	const MapData* pd = FindMapData(info.mapDataName);
 	const int blank = pd ? pd->blankId : 0;
-	TileMapData& map = info.tileMapData;
+	MapGrid& map = info.tileMapData;
 
 	if (InputTextString("Name", map.name)) info.isSaved = false;
 
@@ -3222,7 +3390,7 @@ void MapMakingEditor::ImGuiMapDetail(MapInfo& info) {
 }
 
 void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable) {
-	TileMapData& map = info.tileMapData;
+	MapGrid& map = info.tileMapData;
 	if (map.Height() == 0 || map.Width() == 0) {
 		ImGui::TextDisabled(editable ? "Select a map from MapList." : "Press Generate.");
 		return;
@@ -3252,8 +3420,8 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 	int instanceCount = 0;
 	bool overflow = false;
 	for (int y = 0; y < H && !overflow; ++y) {
-		for (int x = 0; x < (int)map.Row[y].size(); ++x) {
-			auto it = live.find(map.Row[y][x]);
+		for (int x = 0; x < map.Width(); ++x) {
+			auto it = live.find(map.cells[y][x].id);
 			if (it == live.end()) continue;                       // 0（空き）/ 未定義 / モデル無し
 			const int parts = (int)it->second->objectParts_.size();
 			if (instanceCount + parts > kMaxPreviewInstances) { overflow = true; break; }
@@ -3304,7 +3472,7 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 	auto apply = [&](const CellList& cells, int value) {
 		bool changed = false;
 		for (const auto& [x, y] : cells) {
-			if (map.InBounds(x, y) && map.Row[y][x] != value) { map.Row[y][x] = value; changed = true; }
+			if (map.InBounds(x, y) && PlaceUnit(map.cells[y][x], value, palette)) changed = true;
 		}
 		if (changed) info.isSaved = false;
 		};
@@ -3312,11 +3480,19 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 	/// ペン / 消しゴム：押している間ずっと
 	if ((tool == MapTool::Paint || tool == MapTool::Erase) && onCell && active && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
 		apply({ { cx, cy } }, tool == MapTool::Paint ? paintUnitId_ : blank);
+		selCellX_ = cx;
+		selCellY_ = cy;
 	}
 
 	/// 塗りつぶし：クリックした瞬間に1回だけ
 	if (tool == MapTool::Fill && onCell && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-		if (FloodFill(map, cx, cy, paintUnitId_) > 0) info.isSaved = false;
+		if (FloodFill(map, cx, cy, paintUnitId_, palette) > 0) info.isSaved = false;
+	}
+
+	/// 選択：道具なしでクリックしたマスを選ぶ（生成結果のプレビューでは選ばない）
+	if (editable && tool == MapTool::None && onCell && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+		selCellX_ = cx;
+		selCellY_ = cy;
 	}
 
 	/// 四角 / 円：押したマス 〜 離したマス
@@ -3384,8 +3560,8 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 
 	/// モデルが無いマス（MapData 無し・未定義の ID）は色で塗る → 生成結果が見えるように
 	for (int y = 0; y < H; ++y) {
-		for (int x = 0; x < (int)map.Row[y].size(); ++x) {
-			const int id = map.Row[y][x];
+		for (int x = 0; x < map.Width(); ++x) {
+			const int id = map.cells[y][x].id;
 			if (id == blank || live.count(id)) continue;           // 空き / モデルで描いている
 			const unsigned h = static_cast<unsigned>(id) * 2654435761u;   // ID ごとに違う色
 			const ImU32 col = IM_COL32(80 + (h & 0x7F), 80 + ((h >> 8) & 0x7F), 80 + ((h >> 16) & 0x7F), 200);
@@ -3401,6 +3577,12 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 		worldFill(c.x - sp.x * 0.5f, c.y - sp.y * 0.5f, c.x + sp.x * 0.5f, c.y + sp.y * 0.5f, IM_COL32(90, 200, 255, 90));
 	}
 
+	/// 選んだマス：黄色の枠（道具に関係なく、編集できる時は出す）
+	if (editable && map.InBounds(selCellX_, selCellY_)) {
+		const Vector3 c = CellToWorld(selCellX_, selCellY_, H, sp);
+		worldRect(c.x - sp.x * 0.5f, c.y - sp.y * 0.5f, c.x + sp.x * 0.5f, c.y + sp.y * 0.5f, IM_COL32(255, 220, 60, 255), 3.0f);
+	}
+
 	if (onCell) {
 		const Vector3 c = CellToWorld(cx, cy, H, sp);
 		const ImU32 col = (tool == MapTool::Erase) ? IM_COL32(255, 90, 90, 255)
@@ -3412,7 +3594,7 @@ void MapMakingEditor::ImGuiMapPreview(MapInfo& info, int focusKey, bool editable
 	snprintf(buf, sizeof(buf), "%s  (%d x %d)", map.name.c_str(), map.Width(), H);
 	dl->AddText(ImVec2(p.x + 8.0f, p.y + 6.0f), IM_COL32(170, 180, 198, 255), buf);
 	if (onCell) {
-		snprintf(buf, sizeof(buf), "(%d, %d)  id = %d", cx, cy, map.Row[cy][cx]);
+		snprintf(buf, sizeof(buf), "(%d, %d)  id = %d", cx, cy, map.cells[cy][cx].id);
 		dl->AddText(ImVec2(p.x + 8.0f, p.y + 24.0f), IM_COL32(170, 180, 198, 255), buf);
 	}
 	if (!palette) dl->AddText(ImVec2(p.x + 8.0f, p.y + 42.0f), IM_COL32(255, 120, 120, 255), "No MapData linked (Map Detail)");
@@ -3510,11 +3692,23 @@ void MapMakingEditor::GenerateCurrentMaker() {
 
 	/// 3. 生成（エンジン側：MapMaker → Function → Variables をたどって実行。ゲームと同じ）
 	std::vector<std::string> errors;
-	TileMapData result = makerStore_.Generate(currentMakerIndex_, blank, -1, &errors);
+	MapGrid result = ToMapGrid(makerStore_.Generate(currentMakerIndex_, blank, -1, &errors), out.mapDataName);
 	for (const auto& e : errors) debugText_ += "Script Error: " + e + "\n";
 
 	/// 4. 出力（名前は出力先のものを残す）
 	result.name = toEditorMap ? maker->name : out.tileMapData.name;
+	/// 標識：種類が同じマスは前の標識を残す / 変わったマス・新しいマスは autoAdd を付ける
+	const MapData* genData = FindMapData(out.mapDataName);
+	for (int y = 0; y < result.Height(); ++y) {
+		for (int x = 0; x < result.Width(); ++x) {
+			Cell& c = result.cells[y][x];
+			if (out.tileMapData.InBounds(x, y) && out.tileMapData.cells[y][x].id == c.id) {
+				c.props = std::move(out.tileMapData.cells[y][x].props);
+			} else {
+				AddAutoProps(c, genData);
+			}
+		}
+	}
 	out.tileMapData = std::move(result);
 	if (!toEditorMap) out.isSaved = false;
 	mapFocusIndex_ = -2;                         // 大きさが変わるのでカメラを合わせ直す

@@ -2,6 +2,7 @@
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <charconv>
 #include "kEngine.h"
 #include "Renderer/Resource/ResourceManager.h"
 #include "Tool/JsonHelper/JsonHelper.h"
@@ -65,6 +66,10 @@ bool MapReader::ReadMapGrid(const std::string& csvPath, MapGrid& out, int fillId
 	out = MapGrid{};
 	out.name = std::filesystem::path(csvPath).stem().string();
 
+	/// #prop は全部の行を読んでからマスに入れる
+	struct PendingProp { int x, y; std::string name; float value; };
+	std::vector<PendingProp> pending;
+
 	std::string line;
 	size_t maxWidth = 0;
 	while (std::getline(in, line)) {
@@ -77,20 +82,65 @@ bool MapReader::ReadMapGrid(const std::string& csvPath, MapGrid& out, int fillId
 				const std::string name = line.substr(9);
 				out.mapDataName = name.substr(0, name.find(','));    // Excel が付ける ",,,," を落とす
 			}
+			/// #prop,x,y,名前,値
+			if (line.rfind("#prop,", 0) == 0) {
+				std::stringstream ps(line.substr(6));
+				std::string sx, sy, name, sv;
+				std::getline(ps, sx, ','); std::getline(ps, sy, ','); std::getline(ps, name, ','); std::getline(ps, sv, ',');
+				try { if (!name.empty()) pending.push_back({ std::stoi(sx), std::stoi(sy), name, std::stof(sv) }); } catch (...) {}   // 数字でない行は捨てる
+			}
 			continue;
 		}
 
-		std::vector<int> row;
+		std::vector<Cell> row;
 		std::stringstream ss(line);
 		std::string cell;
 		while (std::getline(ss, cell, ',')) {
-			try { row.push_back(cell.empty() ? fillId : std::stoi(cell)); } catch (...) { row.push_back(fillId); }                   // 数字でない → 空白扱い
+			int id = fillId;
+			try { if (!cell.empty()) id = std::stoi(cell); } catch (...) {}   // 数字でない → 空白扱い
+			row.push_back(Cell{ id });
 		}
 		maxWidth = (std::max)(maxWidth, row.size());
-		out.ids.push_back(std::move(row));
+		out.cells.push_back(std::move(row));
 	}
-	for (auto& row : out.ids) row.resize(maxWidth, fillId);       // 短い行を揃える
-	return !out.ids.empty();
+	for (auto& row : out.cells) row.resize(maxWidth, Cell{ fillId });   // 短い行を揃える
+
+	/// 標識をマスへ（範囲外は捨てる）
+	for (const auto& p : pending) {
+		if (p.y >= 0 && p.y < out.Height() && p.x >= 0 && p.x < out.Width()) out.cells[p.y][p.x].SetProp(p.name, p.value);
+	}
+	return !out.cells.empty();
+}
+
+bool MapReader::WriteMapGrid(const std::string& csvPath, const MapGrid& grid) {
+	std::ofstream out(csvPath);
+	if (!out.is_open()) return false;
+
+	/// マスの番号（1 行 = y）
+	for (const auto& row : grid.cells) {
+		for (size_t x = 0; x < row.size(); ++x) {
+			out << row[x].id;
+			if (x + 1 < row.size()) out << ',';
+		}
+		out << '\n';
+	}
+	if (!grid.mapDataName.empty()) out << "#mapData," << grid.mapDataName << '\n';
+
+	/// 標識（名前の無い物は書かない）
+	for (int y = 0; y < grid.Height(); ++y) {
+		for (int x = 0; x < (int)grid.cells[y].size(); ++x) {
+			for (const auto& p : grid.cells[y][x].props) {
+				if (p.first.empty()) continue;
+				/// float は「読み戻して同じ値になる一番短い形」で書く（1234567 も 0.1 もそのまま）
+				char num[32];
+				const auto r = std::to_chars(num, num + sizeof(num), p.second);
+				out << "#prop," << x << ',' << y << ',' << p.first << ',';
+				out.write(num, r.ptr - num);
+				out << '\n';
+			}
+		}
+	}
+	return true;
 }
 
 std::string MapReader::FindMapDataPath(const std::string& csvPath, const std::string& mapDataName) {
@@ -132,6 +182,7 @@ MapReader::SpawnReport MapReader::Spawn(MapChipField& field) const {
 			info.id = id;
 			info.unit = data ? data->FindUnit(id) : nullptr;
 			info.index = index;
+			info.cell = field.GetCellByMap(index);
 			info.position = field.GetWorldPosFromMapByMapIndex(index);
 
 			/// 優先順：ID → 名前 → Default
@@ -184,6 +235,14 @@ MapUnit MapReader::JsonToUnit(const nlohmann::json& j, const std::string& baseDi
 	u.name = j.value("name", std::string("NewUnit"));
 	u.isDirectTile = j.value("isDirectTile", true);
 	if (j.contains("previewColor")) u.previewColor = JsonHelper::JsonToV4(j["previewColor"]);
+	/// 種類の標識（古いファイルには無い → 空のまま）
+	for (const auto& pj : j.value("props", nlohmann::json::array())) {
+		UnitProp p;
+		p.name = pj.value("name", std::string());
+		p.value = pj.value("value", 0.0f);
+		p.autoAdd = pj.value("autoAdd", false);
+		if (!p.name.empty()) u.props.push_back(p);
+	}
 	if (j.contains("transform"))    u.transform = JsonHelper::JsonToTransform(j["transform"]);
 
 	bool texturePathEmpty = true;

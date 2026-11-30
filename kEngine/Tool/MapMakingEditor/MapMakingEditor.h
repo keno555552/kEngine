@@ -4,20 +4,20 @@
 #include <map>
 #include "externals/nlohmann/json.hpp"
 #include "BaseScene.h"
-#include "Object\Object.h"
-#include "Object\Sprite.h"
-#include "Lighting\Light.h"
-#include "Camera\DebugCamera.h"
-#include "GAME\Object\DetailButton\DetailButton.h"
-#include "GameObject\button\button.h"
-#include "Tool\DefaultMenu\DefaultMenu.h"
+#include "Object/Object.h"
+#include "Object/Sprite.h"
+#include "Lighting/Light.h"
+#include "Camera/DebugCamera.h"
+#include "GAME/Object/DetailButton/DetailButton.h"
+#include "GameObject/button/button.h"
+#include "Tool/DefaultMenu/DefaultMenu.h"
 #include "Utility/randomMaker.h"
 
-#include "Tool\MapBulider\TileMap.h"
-#include "Tool\MapBulider\Data\GeneratorVariable.h"
-#include "Tool\MapBulider\Adapter\ProgramAdapter.h"
-#include "Tool\MapBulider\Data\MapMakerData.h"
-#include "Tool\MapBulider\Data\MapMakerStore.h"
+#include "Tool/MapBulider/TileMap.h"
+#include "Tool/MapBulider/Data/GeneratorVariable.h"
+#include "Tool/MapBulider/Adapter/ProgramAdapter.h"
+#include "Tool/MapBulider/Data/MapMakerData.h"
+#include "Tool/MapBulider/Data/MapMakerStore.h"
 
 
 enum class SelectModeForMME {
@@ -25,8 +25,8 @@ enum class SelectModeForMME {
 	TileMap,
 	MapMaker,
 	Variable,
-	MapData,    // 追加
-	MapUnit,     // 追加
+	MapData,
+	MapUnit,
 };
 
 enum class SelectModeForLeftData {
@@ -49,7 +49,7 @@ private:
 
 	/// ============ Data関連 =============///
 	struct MapInfo {
-		TileMapData tileMapData;
+		MapGrid tileMapData;
 		std::string jsonData;
 		std::string savePath;
 		bool isSaved = false;
@@ -106,10 +106,11 @@ private:
 	MapTool mapTool_ = MapTool::None;
 	int paintUnitId_ = 1;                                   // 塗る物件の代號
 	int mapResizeBuf_[2] = { 0, 0 };                        // Map Detail のサイズ入力（Apply で反映）
-	bool shapeFilled_ = true;              // 四角・円を塗りつぶすか（false = 外周だけ）
-	bool shapeDragging_ = false;           // 四角・円をドラッグ中
-	int shapeX0_ = 0, shapeY0_ = 0;        // 押したマス
-	int shapeX1_ = 0, shapeY1_ = 0;        // 今のマス
+	bool shapeFilled_ = true;								// 四角・円を塗りつぶすか（false = 外周だけ）
+	bool shapeDragging_ = false;							// 四角・円をドラッグ中
+	int shapeX0_ = 0, shapeY0_ = 0;							// 押したマス
+	int shapeX1_ = 0, shapeY1_ = 0;							// 今のマス
+	int selCellX_ = -1, selCellY_ = -1;						// 選択中のマス（道具なしでクリック／単マスで塗った所）
 
 	std::map<int, std::unique_ptr<Object>> mapTileTemplates_;   // 代號 → 見本 Object（モデルが変わった時だけ作り直す）
 	std::vector<ObjectData> mapPreviewCells_;               // マスごとの描画データ（毎フレーム作り直す）
@@ -190,6 +191,7 @@ private:
 
 	/// ============= 右ウィンドウ
 	float rightInspectorWidth_ = 300.0f;
+	float cellPropsH_ = 0.0f;              // Cell Properties の高さ（前のフレーム。出していない時は 0）
 
 	/// ============= 飛び出すウィンドウ
 	bool showLoadWindow_ = false;
@@ -252,7 +254,7 @@ private:
 	/// MapGenerator 関連
 	MapData* FindMapData(const std::string& name);
 	void SelectMap(int index);
-	void FocusMapCamera(const TileMapData& map, const Vector2& sp);
+	void FocusMapCamera(const MapGrid& map, const Vector2& sp);
 	void ImGuiMapListWindow(ImVec2 size, ImVec2* outputSize, ImVec2 pos, ImVec2* outputPos, float colimenH);
 	void ImGuiMapDetail(MapInfo& info);
 	void ImGuiMapPreview(MapInfo& info, int focusKey, bool editable);
@@ -311,6 +313,7 @@ private:
 	void ImGuiMapMakerWindow(ImVec2 size, ImVec2* outputSize, ImVec2 pos, ImVec2* outputPos, float colimenH);
 	void ImGuiSharedVariablesSection(MapMakerAsset& maker);
 	bool ImGuiVariableValue(Variable& v);     // 値の入力欄（直したら true）
+	void ImGuiCellProperties(MapInfo& info);
 
 	void ImGuiLoadWindow();
 	void ImGuiSaveWindow();

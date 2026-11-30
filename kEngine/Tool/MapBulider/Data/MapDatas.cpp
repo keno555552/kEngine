@@ -2,6 +2,39 @@
 #include <algorithm>
 #include <numeric>
 
+/// ========================== Cell ========================== ///
+
+void Cell::SetProp(const std::string& name, float value) {
+	for (auto& p : props) if (p.first == name) { p.second = value; return; }
+	props.emplace_back(name, value);
+}
+
+float Cell::GetProp(const std::string& name, float def) const {
+	const float* v = FindProp(name);
+	return v ? *v : def;
+}
+
+const float* Cell::FindProp(const std::string& name) const {
+	for (auto it = props.rbegin(); it != props.rend(); ++it) if (it->first == name) return &it->second;
+	return nullptr;
+}
+
+void Cell::RemoveProp(const std::string& name) {
+	for (size_t i = 0; i < props.size(); ++i) if (props[i].first == name) {
+		props.erase(props.begin() + i);
+		return;
+	}
+}
+
+/// ========================== MapUnit ========================== ///
+
+const UnitProp* MapUnit::FindProp(const std::string& name) const {
+	for (auto it = props.rbegin(); it != props.rend(); ++it) if (it->name == name) return &*it;
+	return nullptr;
+}
+
+/// ========================== MapData ========================== ///
+
 const MapUnit* MapData::FindUnit(const std::string& name) const {
 	for (const auto& u : units) if (u.name == name) return &u;
 	return nullptr;
@@ -56,4 +89,23 @@ bool MapData::SortUnitsById(int* trackIndex) {
 	}
 	units = std::move(sorted);
 	return changed;
+}
+
+/// ========================== MapGrid ========================== ///
+
+bool MapGrid::InBounds(int x, int y) const { 
+	return y >= 0 && y < Height() && x >= 0 && x < (int)cells[y].size(); 
+}
+
+void MapGrid::Resize(int width, int height, int fillId) {
+	cells.resize((std::max)(0, height));
+	for (auto& row : cells) row.resize((std::max)(0, width), Cell{ fillId });
+}
+
+void MapGrid::Fill(int fillId) {
+	for (auto& row : cells) {
+		for (auto& c : row) {
+			c = Cell{ fillId };
+		}
+	}
 }

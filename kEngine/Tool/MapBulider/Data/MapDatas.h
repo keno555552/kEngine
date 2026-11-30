@@ -4,6 +4,30 @@
 #include "Object\Object.h"
 #include "config.h"
 
+/// マスの標識：[(x, y)][名前] = 値（csv の「#prop,x,y,名前,値」）
+struct Cell {
+	int id = 0;
+	std::vector<std::pair<std::string, float>> props;   // 名前:値（空なら allocation なし）
+
+	/// 標識を設定（同じ名前があれば上書き）
+	void SetProp(const std::string& name, float value);
+	/// 標識の値（無ければ def）
+	float GetProp(const std::string& name, float def = 0.0f) const;
+	/// 標識を探す（無ければ nullptr）。同じ名前が 2 つあれば後ろの方
+	const float* FindProp(const std::string& name) const;
+	/// 標識を消す
+	void RemoveProp(const std::string& name);
+};
+
+/// 物件の種類に付ける標識（名前＋値）
+///  - autoAdd = true ：この物件を塗ったマスに自動で付く（看板の番号など）
+///  - autoAdd = false：種類にだけ持つ（硬さなど）。必要な人が unit から探す
+struct UnitProp {
+	std::string name;
+	float value = 0.0f;
+	bool autoAdd = false;
+};
+
 /// Mapに置く1種類の物の定義
 struct MapUnit {
 	int id = 1;                                             // csv に書かれる番号
@@ -16,6 +40,9 @@ struct MapUnit {
 
 	Transform transform = CreateDefaultTransform();
 	MaterialConfig material = InitMaterialConfig();
+	std::vector<UnitProp> props{};                          // この物件の種類に付ける標識（autoAdd = true のものはマスに自動で付く）
+	/// 標識を探す（無ければ nullptr）。同じ名前が 2 つあれば後ろの方
+	const UnitProp* FindProp(const std::string& name) const;
 };
 
 /// Mapの大定義
@@ -49,10 +76,17 @@ struct MapData {
 
 /// Mapの資料(csvから読み込みの資料)
 struct MapGrid {
-	std::string name;                                       // ファイル名（拡張子なし）
-	std::string mapDataName;                                // csv 最後の「#mapData,名前」（無ければ空）
-	std::vector<std::vector<int>> ids;                      // [y][x]、y = 0 が一番上の行
+	std::string name;													// ファイル名（拡張子なし）
+	std::string mapDataName;											// csv 最後の「#mapData,名前」（無ければ空）
+	std::vector<std::vector<Cell>> cells;								// [y][x]、y = 0 が一番上の行
 
-	int Width() const { return ids.empty() ? 0 : (int)ids[0].size(); }
-	int Height() const { return (int)ids.size(); }
+	int Width() const { return cells.empty() ? 0 : (int)cells[0].size(); }
+	int Height() const { return (int)cells.size(); }
+
+	/// (x, y) が地図の中か
+	bool InBounds(int x, int y) const;
+	/// サイズ変更（今の内容・標識は残す、増えた分は fillId）
+	void Resize(int width, int height, int fillId);
+	/// 全マスを fillId に（標識も消す）
+	void Fill(int fillId);
 };

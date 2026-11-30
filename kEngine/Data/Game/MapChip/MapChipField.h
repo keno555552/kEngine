@@ -35,6 +35,7 @@ public:
 		return m.x >= 0 && m.x < numBlockHorizontal_ && m.y >= 0 && m.y < numBlockVirtical_;
 	}
 	int GetIdByMap(MapIndex m) const;
+	const Cell* GetCellByMap(MapIndex m) const;
 	void SetIdByMap(MapIndex m, int id);
 	/// そのマスの物件（空白 / MapData に無い番号なら nullptr）
 	const MapUnit* GetUnitByMap(MapIndex m) const;
@@ -69,7 +70,7 @@ private:
 	int numBlockVirtical_ = 0;
 	int numBlockHorizontal_ = 0;
 
-	std::vector<std::vector<int>> ids_;     // [y][x]、y = 0 が一番上
+	std::vector<std::vector<Cell>> cells_;     // [y][x]、y = 0 が一番上
 	const MapData* mapData_ = nullptr;      // 借り
 };
 
