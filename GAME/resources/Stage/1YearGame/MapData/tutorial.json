@@ -82,6 +82,7 @@
                 1.0,
                 1.0
             ],
+            "props": [],
             "transform": {
                 "rotate": [
                     0.0,
@@ -173,6 +174,7 @@
                 1.0,
                 1.0
             ],
+            "props": [],
             "transform": {
                 "rotate": [
                     0.0,
@@ -264,6 +266,7 @@
                 1.0,
                 1.0
             ],
+            "props": [],
             "transform": {
                 "rotate": [
                     0.0,
@@ -342,6 +345,13 @@
                 1.0,
                 1.0
             ],
+            "props": [
+                {
+                    "autoAdd": true,
+                    "name": "no",
+                    "value": -1.0
+                }
+            ],
             "transform": {
                 "rotate": [
                     0.0,
@@ -375,9 +385,9 @@
                 "renderModelType": 0,
                 "shininess": 1.0,
                 "textureColor": [
-                    1.0,
-                    1.0,
-                    1.0,
+                    0.38235294818878174,
+                    0.29387593269348145,
+                    0.1818050891160965,
                     1.0
                 ],
                 "textureColor2": [
@@ -432,6 +442,13 @@
                 1.0,
                 1.0,
                 1.0
+            ],
+            "props": [
+                {
+                    "autoAdd": false,
+                    "name": "hp",
+                    "value": 1.0
+                }
             ],
             "transform": {
                 "rotate": [
@@ -524,6 +541,13 @@
                 1.0,
                 1.0
             ],
+            "props": [
+                {
+                    "autoAdd": false,
+                    "name": "hp",
+                    "value": 2.0
+                }
+            ],
             "transform": {
                 "rotate": [
                     0.0,
@@ -615,6 +639,13 @@
                 0.30392158031463623,
                 1.0
             ],
+            "props": [
+                {
+                    "autoAdd": false,
+                    "name": "hp",
+                    "value": 2.0
+                }
+            ],
             "transform": {
                 "rotate": [
                     0.0,
@@ -648,9 +679,9 @@
                 "renderModelType": 0,
                 "shininess": 32.0,
                 "textureColor": [
-                    0.2450980544090271,
-                    0.2450980544090271,
-                    0.2450980544090271,
+                    0.36764705181121826,
+                    0.36764705181121826,
+                    0.36764705181121826,
                     1.0
                 ],
                 "textureColor2": [
@@ -705,6 +736,13 @@
                 0.0634130910038948,
                 0.0634130910038948,
                 1.0
+            ],
+            "props": [
+                {
+                    "autoAdd": false,
+                    "name": "hp",
+                    "value": -1.0
+                }
             ],
             "transform": {
                 "rotate": [

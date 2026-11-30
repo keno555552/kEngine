@@ -21,9 +21,13 @@ public:
 	/// 1マス分の生成情報（登録した関数に渡される）
 	struct SpawnInfo {
 		int id = 0;
-		const MapUnit* unit = nullptr;              // MapData に無い番号なら nullptr
-		MapIndex index{};              // csv 上の位置（y = 0 が一番上）
+		const MapUnit* unit = nullptr;				 // MapData に無い番号なら nullptr
+		MapIndex index{};							 // csv 上の位置（y = 0 が一番上）
 		Vector3 position{};                          // マスの中心（ワールド）
+		const Cell* cell = nullptr;					 // このマス（標識を読む時に）
+
+		/// このマスの標識（無ければ def）。例：s.GetProp("text", 0)
+		float GetProp(const std::string& name, float def = 0.0f) const { return cell ? cell->GetProp(name, def) : def; }
 	};
 	using SpawnFunc = std::function<void(const SpawnInfo&)>;
 
@@ -39,6 +43,8 @@ public:
 	bool ReadMapData(const std::string& jsonPath, MapData& out);
 	/// csv だけ（エンジンを使わないので static）
 	static bool ReadMapGrid(const std::string& csvPath, MapGrid& out, int fillId = 0);
+	/// csv に書く（#mapData と #prop も）。エディタの保存用
+	static bool WriteMapGrid(const std::string& csvPath, const MapGrid& grid);
 	/// csv の場所と #mapData の名前から MapData の json を探す（見つからなければ空文字）
 	static std::string FindMapDataPath(const std::string& csvPath, const std::string& mapDataName);
 

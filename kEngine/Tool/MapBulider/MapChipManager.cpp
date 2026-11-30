@@ -32,7 +32,7 @@ int MapChipManager::CreateLayer(const std::string& mapDataPath, int width, int h
 
 	MapGrid grid;
 	grid.mapDataName = data->dataName;
-	grid.ids.assign(height, std::vector<int>(width, data->blankId));
+	grid.cells.assign(height, std::vector<Cell>(width, Cell{ data->blankId }));
 	return PushLayer(grid, data);
 }
 
