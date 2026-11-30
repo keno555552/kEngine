@@ -3,12 +3,12 @@
 SceneMapTest::SceneMapTest(kEngine* system) {
 	system_ = system;
 	debugCamera_ = system_->CreateDebugCamera();
-	debugCamera_.lock()->Move({ 0.0f, 0.0f, -30.0f });   // 少し離れて全体を見る
+	debugCamera_.lock()->SetTranslate({ 0.0f, 0.0f, -30.0f });   // 少し離れて全体を見る（DebugCamera に Move は無い）
 
 	phaseChangeTimer_ = new Timer();
 
 	mapChipManager_ = std::make_unique<MapChipManager>(system_);
-	/// 登録は無し：全部 SpawnDefault へ（直接タイル = ブロック、それ以外は名前だけ記録）
+	/// 登録は無し：直接タイル（ブロック）は MapChipManager が作る、それ以外は SpawnDefault で名前だけ記録
 	mapChipManager_->SetDefault(this, &SceneMapTest::SpawnDefault);
 
 	/// MapMaker の一覧（Generate 用）
@@ -21,8 +21,7 @@ SceneMapTest::SceneMapTest(kEngine* system) {
 }
 
 SceneMapTest::~SceneMapTest() {
-	mapBlocks_.Clear();                // Object が先
-	mapChipManager_.reset();
+	mapChipManager_.reset();           // ブロックの Object も一緒に消える
 	system_->DestroyCamera(debugCamera_);
 	delete phaseChangeTimer_;
 }
@@ -30,9 +29,9 @@ SceneMapTest::~SceneMapTest() {
 /// ============================== 読み込み・生成 ============================== ///
 
 bool SceneMapTest::LoadCsv() {
-	mapBlocks_.Clear();
-	mapChipManager_->RemoveLayer(kLayer_);
-	if (!mapChipManager_->AddLayer(kLayer_, csvPath_)) {
+	mapChipManager_->UnloadLayer(layer_);   // 前のレイヤーを捨てる（-1 なら何もしない）
+	layer_ = mapChipManager_->LoadLayer(csvPath_);
+	if (layer_ < 0) {
 		log_ += "CSV load failed: " + csvPath_ + "\n";
 		return false;
 	}
@@ -45,21 +44,24 @@ bool SceneMapTest::LoadGenerated() {
 	if (!maker) { log_ += "No MapMaker selected\n"; return false; }
 
 	/// 1. 空のレイヤー（MapMaker の大きさ・tutorial の MapData）
-	mapBlocks_.Clear();
-	if (!mapChipManager_->CreateLayer(kLayer_, mapDataPath_, maker->width, maker->height)) {
+	mapChipManager_->UnloadLayer(layer_);
+	layer_ = mapChipManager_->CreateLayer(mapDataPath_, maker->width, maker->height);
+	MapLayer* layer = mapChipManager_->GetLayer(layer_);
+	if (!layer) {
 		log_ += "MapData load failed: " + mapDataPath_ + "\n";
 		return false;
 	}
+	MapChipField& field = layer->GetField();
 
 	/// 2. 生成（空白の番号は MapData から）
 	std::vector<std::string> errors;
-	const TileMapData map = makerStore_.Generate(makerHandle_, mapChipManager_->GetBlankId(kLayer_), seed_, &errors);
+	const TileMapData map = makerStore_.Generate(makerHandle_, field.GetBlankId(), seed_, &errors);
 	for (const auto& e : errors) log_ += e + "\n";
 
 	/// 3. TileMapData → レイヤーの ID（Row[y][x]、y = 0 が一番上 = csv と同じ向き）
 	for (int y = 0; y < map.Height(); ++y) {
 		for (int x = 0; x < (int)map.Row[y].size(); ++x) {
-			mapChipManager_->SetId(kLayer_, { x, y }, map.Row[y][x]);
+			field.SetIdByMap({ x, y }, map.Row[y][x]);
 		}
 	}
 	log_ += "Generated: " + maker->name + " (" + std::to_string(map.Width()) + "x" + std::to_string(map.Height()) + ")\n";
@@ -68,15 +70,13 @@ bool SceneMapTest::LoadGenerated() {
 
 void SceneMapTest::BuildBlocks() {
 	unhandled_.clear();
-	mapBlocks_.Init(mapChipManager_.get(), kLayer_);
-	const MapReader::SpawnReport r = mapChipManager_->Generate(kLayer_);
+	const MapReader::SpawnReport r = mapChipManager_->Generate(layer_);
 	log_ += "Spawned: " + std::to_string(r.spawned) + "  Unhandled: " + std::to_string(r.unhandled) + "\n";
 }
 
 void SceneMapTest::SpawnDefault(const MapReader::SpawnInfo& s) {
-	if (!mapBlocks_.OnSpawn(s)) {
-		unhandled_.insert(s.unit ? s.unit->name : std::to_string(s.id));
-	}
+	/// 直接タイル以外（Player・Enemy など）：このシーンでは作らず名前だけ
+	unhandled_.insert(s.unit ? s.unit->name : std::to_string(s.id));
 }
 
 /// ============================== 更新・描画 ============================== ///
@@ -91,12 +91,12 @@ void SceneMapTest::Update() {
 
 	debugCamera_.lock()->MouseControlUpdate();
 	system_->SetCamera(debugCamera_);
-	mapBlocks_.Update();
+	mapChipManager_->UpdateBlocks();
 }
 
 void SceneMapTest::Draw() {
 	const Vector3 camPos = debugCamera_.lock()->GetTransform().translate;
-	mapBlocks_.Draw(camPos, drawRadius_);
+	mapChipManager_->DrawBlocks(camPos, drawRadius_);
 #ifdef USE_IMGUI
 	ImGuiPart();
 #endif
@@ -135,8 +135,9 @@ void SceneMapTest::ImGuiPart() {
 	/// ---- 表示 ----
 	ImGui::SeparatorText("View");
 	ImGui::SliderFloat("Draw Radius", &drawRadius_, 10.0f, 200.0f);
-	const auto size = mapChipManager_->GetMapSize(kLayer_);
-	ImGui::Text("Map: %d x %d", size.first, size.second);
+	if (const MapLayer* layer = mapChipManager_->GetLayer(layer_)) {
+		ImGui::Text("Map: %d x %d", layer->GetField().GetNumBlockHorizontal(), layer->GetField().GetNumBlockVirtical());
+	}
 	if (!unhandled_.empty()) {
 		ImGui::Text("Not spawned:");
 		for (const auto& n : unhandled_) { ImGui::SameLine(); ImGui::TextDisabled("%s", n.c_str()); }

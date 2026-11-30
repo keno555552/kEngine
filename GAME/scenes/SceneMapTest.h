@@ -2,7 +2,6 @@
 #include "BaseScene.h"
 #include "Object\Object.h"
 #include "Tool\MapBulider\MapChipManager.h"
-#include "Tool\MapBulider\Data\MapBlockData.h"
 #include "Tool\MapBulider\Data\MapMakerStore.h"
 #include <memory>
 #include <set>
@@ -22,7 +21,7 @@ private:
 	/// ========== 読み込み・生成 ========== ///
 	bool LoadCsv();                        // csv → レイヤー
 	bool LoadGenerated();                  // MapMaker → TileMapData → レイヤー
-	void BuildBlocks();                    // レイヤー → ブロック（Object）
+	void BuildBlocks();                    // レイヤー → ブロック（直接タイルは MapChipManager が持つ）
 	void SpawnDefault(const MapReader::SpawnInfo& s);
 	void ImGuiPart();
 
@@ -31,14 +30,13 @@ private:
 	std::weak_ptr<DebugCamera> debugCamera_;
 
 	std::unique_ptr<MapChipManager> mapChipManager_;
-	MapBlockData mapBlocks_;
 	MapMakerStore makerStore_;
 
 	/// ========== パス（tutorial のデータ） ========== ///
 	std::string csvPath_ = "GAME/resources/Stage/1YearGame/Maps/tutorial.csv";
 	std::string mapDataPath_ = "GAME/resources/Stage/1YearGame/MapData/tutorial.json";
 	std::string mmprojPath_ = "GAME/resources/Stage/1YearGame/1YearGame.mmproj";
-	const std::string kLayer_ = "Main";
+	int layer_ = -1;                       // MapChipManager のレイヤー handle（-1 = 無し）
 
 	/// ========== 状態 ========== ///
 	enum class Request { None, Csv, Generate };
