@@ -240,6 +240,10 @@ void kEngine::DrawParticle(std::vector<ParticleInstance>& instance) {
 	drawDataCollector->CollectParticle(instance);
 }
 
+void kEngine::DrawParticleBy3DPath(std::vector<ParticleInstance>& instance) {
+	drawDataCollector->CollectParticle(instance, true);
+}
+
 int kEngine::GetModelTextureHandle(int modelHandle, int part) {
 	return ResourceManager::GetInstance()->GetTextureHandleFromModelGroup(modelHandle, part);
 }
@@ -314,6 +318,10 @@ std::weak_ptr <DebugCamera> kEngine::CreateDebugCamera() {
 
 std::weak_ptr <Camera> kEngine::CreateCamera() {
 	return cameraManager->CreateCamera();
+}
+
+std::weak_ptr <GameCamera> kEngine::CreateGameCamera() {
+	return cameraManager->CreateGameCamera(this);
 }
 
 void kEngine::DestroyCamera(std::weak_ptr <Camera> camera) {

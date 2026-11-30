@@ -1,4 +1,5 @@
 #include "SceneManager.h"
+#include "GAME/EffectController/EffectController.h"
 
 std::unique_ptr <SceneManager> SceneManager::sceneManager_ = nullptr;
 
@@ -18,7 +19,7 @@ void SceneManager::Initialize(kEngine* system) {
 
 
 	/// チートエンジンの初期化
-#ifdef _DEBUG
+#ifdef USE_IMGUI
 	cheatEngine_ = std::make_unique<CheatEngine>();
 	cheatEngine_->Initialize(system_);
 #endif
@@ -34,19 +35,25 @@ void SceneManager::Initialize(kEngine* system) {
 	config::default_White5x5_TextureHandle_ = system_->LoadTexture("./kEngine/EngineAssets/TemplateResource/texture/white5x5.png");
 
 	defaultMenu_ = std::make_unique <DefaultMenu>(system_);
+
+	/// エフェクトエディタの初期化
+	EffectController::Initialize(system_, true);
 }
 
 void SceneManager::Finalize() {
 
-#ifdef _DEBUG
+#ifdef USE_IMGUI
 	cheatEngine_.reset();
 #endif
 
+	effectEditor_.reset();
 	sceneUsing_.reset();
 	sceneOld_.reset();
 	sceneFactory_.reset();
 	defaultMenu_.reset();
 	helperSprite_.reset();
+
+	EffectController::Finalize();
 }
 
 SceneManager& SceneManager::GetInstance() {
@@ -63,86 +70,100 @@ void SceneManager::SceneChanger() {
 		/// ステージが変わるかどうかのフラグ
 		bool isSceneChange = false;
 
-		/// シーンの結果を取得
-		SceneOutcome outcome = sceneUsing_->GetOutcome();
-
-		/// 戻りがない場合シーン転移しないのでreturn
-		if (outcome == SceneOutcome::NONE)return;
-
-		/// まずはシーンがマップに存在するかを確認する
-		auto targetFlow = sceneFlow_.find(sceneUsingNameHandle_);
-		if (targetFlow == sceneFlow_.end()) {
-
-			/// もし見つからなかった場合、エラーログを出力する
-			Logger::Log("[kError] SM :: SceneChanger: Scene not found in sceneFlow_: " + sceneUsingNameHandle_);
-
-		} else {
-
-			/// もし見つかった場合、シーンの結果がマップに存在するかを確認する
-			auto targetScene = targetFlow->second.find(outcome);
-			if (targetScene == targetFlow->second.end()) {
-
-				/// 同じく見つからなかった場合
-				Logger::Log("[kError] SM :: SceneChanger: Scene not found in sceneFlow_: " + sceneUsingNameHandle_);
-
-			} else {
-
-				/// 見つかった場合、次のシーンに遷移するためのフラグを立てる
-				sceneUsingNameHandle_ = targetScene->second;
+		/// ① デフォルトメニュー（シーンの結果より優先。結果が NONE でも効く）
+		if (defaultMenu_) {
+			if (defaultMenu_->IsBack()) {
+				sceneUsingNameHandle_ = "TITLE";
 				isSceneChange = true;
+			} else if (defaultMenu_->IsRetry()) {
+				isSceneChange = true;          // 同じシーンを作り直す
 			}
 		}
 
-		/// デフォルトメニューによって流れを上書きする
-		if (defaultMenu_->IsBack()) {
-			isSceneChange = true;
-			sceneUsingNameHandle_ = "MapMakingEditor";
-		}
-		if (defaultMenu_->IsRetry()) {
-			isSceneChange = true;
-		}
+		/// ② シーンの結果
+		if (!isSceneChange) {
+			SceneOutcome outcome = sceneUsing_->GetOutcome();
 
-		/// EXITが押されたらゲーム終了
-		if (outcome == SceneOutcome::EXIT) {
-			kEngine::EndGame();
-			return;
-		}
+			/// 戻りがない場合シーン転移しない
+			if (outcome == SceneOutcome::NONE) return;
 
-		if (!isSceneChange)return;
+			/// EXITが押されたらゲーム終了
+			if (outcome == SceneOutcome::EXIT) {
+				kEngine::EndGame();
+				return;
+			}
+
+			auto targetFlow = sceneFlow_.find(sceneUsingNameHandle_);
+			if (targetFlow == sceneFlow_.end()) {
+				Logger::Log("[kError] SM :: SceneChanger: Scene not found in sceneFlow_: " + sceneUsingNameHandle_);
+			} else {
+				auto targetScene = targetFlow->second.find(outcome);
+				if (targetScene == targetFlow->second.end()) {
+					Logger::Log("[kError] SM :: SceneChanger: Outcome not found in sceneFlow_: " + sceneUsingNameHandle_);
+				} else {
+					sceneUsingNameHandle_ = targetScene->second;
+					isSceneChange = true;
+				}
+			}
+		}
+		if (!isSceneChange) return;
 
 		sceneUsing_.reset();
 	}
 
 	sceneUsing_ = sceneFactory_->CreateScene(sceneUsingNameHandle_);
+
+	/// ③ シーンごとのメニュー設定
+	if (defaultMenu_) {
+		const bool isTitle = (sceneUsingNameHandle_ == "TITLE");
+		defaultMenu_->SetCanOpen(!isTitle && sceneUsingNameHandle_ != "ENGINE_TITLE");   // タイトルは Esc で開かない
+		defaultMenu_->SetIsTitle(isTitle);
+
+		/// タイトルには「設定」から開けるようにメニューを渡す
+		if (isTitle) {
+			if (auto* title = dynamic_cast<SceneTitle*>(sceneUsing_.get())) {
+				title->SetMenu(defaultMenu_.get());
+			}
+		}
+	}
 }
 
 
 void SceneManager::Update() {
 
-
-	SceneChanger();
-
-	//defaultMenu_->Update();
-
 	bool frozen = false;
 
-#ifdef _DEBUG
-	/// CheatEngine部分関連
+#ifdef USE_IMGUI
+	/// CheatEngine の EffectEditor チェック ⇔ 今の前後をそろえる
 	if (cheatEngine_) {
-		if(cheatEngine_->IsSceneFrozen()) {
+		if (cheatEngine_->IsEffectEditorOn() != isEditorFront_) {
+			ToggleEffectEditor();
+			/// 作れなかった → チェックを戻す（毎フレーム作り直そうとしないように）
+			if (cheatEngine_->IsEffectEditorOn() != isEditorFront_) cheatEngine_->SetEffectEditorOn(isEditorFront_);
+		}
+		if (cheatEngine_->IsSceneFrozen()) {
 			frozen = true;
 		}
+	}
+	if (isEditorFront_) {
+		effectEditor_->Update();
+		/// エディタの File > Exit = ゲームに戻る（チェックを外す → 次のフレームで切り替わる）
+		if (effectEditor_->GetOutcome() == SceneOutcome::EXIT && cheatEngine_) cheatEngine_->SetEffectEditorOn(false);
+		return;
 	}
 #endif
 
+	SceneChanger();
+
+	defaultMenu_->Update();
+
 	/// defaultMenu部分関連
 	if (defaultMenu_) {
-		if(defaultMenu_->GetIsPause()) {
+		if (defaultMenu_->GetIsPause()) {
 			frozen = true;
 		}
 	}
 
-	
 	/// =========== 実際更新する部分 ========== ///
 	if (!frozen) {
 		if (sceneUsing_ != nullptr) sceneUsing_->Update();
@@ -151,22 +172,39 @@ void SceneManager::Update() {
 
 void SceneManager::Render() {
 
-	if (sceneUsing_ != nullptr) {
+	if (isEditorFront_) {
+		if (effectEditor_) effectEditor_->Draw();
+	} else if (sceneUsing_ != nullptr) {
 		sceneUsing_->Draw();
-	} else {
 	}
 
-#ifdef _DEBUG
+	defaultMenu_->Draw();
+
+#ifdef USE_IMGUI
 	if (cheatEngine_) {
 		cheatEngine_->Draw();
 	}
-#endif
-
-	//defaultMenu_->Draw();
-
-#ifdef USE_IMGUI
 	//ImGuiPart();
 #endif
+}
+
+void SceneManager::ToggleEffectEditor() {
+	if (!effectEditor_) {
+		effectEditor_ = sceneFactory_->CreateScene("EffectEditor");
+		if (!effectEditor_) return;
+	}
+
+	isEditorFront_ = !isEditorFront_;
+
+	if (isEditorFront_) {
+		if (sceneUsing_) sceneUsing_->Pause();
+		effectEditor_->ResetOutcome();
+		effectEditor_->Resume();
+	} else {
+		effectEditor_->Pause();
+		if (sceneUsing_) sceneUsing_->Resume();
+	}
+	if (defaultMenu_) defaultMenu_->SetCanOpen(!isEditorFront_ && sceneUsingNameHandle_ != "TITLE" && sceneUsingNameHandle_ != "ENGINE_TITLE");
 }
 
 void SceneManager::ClearStage() {
@@ -177,37 +215,5 @@ void SceneManager::ClearStage() {
 }
 
 #ifdef USE_IMGUI
-void SceneManager::ImGuiPart() {
-	{
-		float fps = system_->GetFPS();
-		float fps1s = system_->GetFPSPerSecond();
-		float deltaTime = system_->GetDeltaTime();
-		ImGui::Begin("FPS");
-		ImGui::InputFloat("FPS", &fps);
-		ImGui::InputFloat("FPS_1s", &fps1s);
-		ImGui::InputFloat("deltaTime", &deltaTime);
-		ImGui::End();
-	}
-	{
-		ImGui::Begin("MenuTest");
-		if (defaultMenu_->isClicked()) {
-			ImGui::Text("IsClicked: True");
-		} else {
-			ImGui::Text("IsClicked: False");
-		}
-		
-		if (defaultMenu_->IsRetry()) {
-			ImGui::Text("IsRetry: True");
-		} else {
-			ImGui::Text("IsRetry: False");
-		}
-		
-		if (defaultMenu_->IsBack()) {
-			ImGui::Text("IsBack: True");
-		} else {
-			ImGui::Text("IsBack: False");
-		}
-		ImGui::End();
-	}
-}
+void SceneManager::ImGuiPart() {}
 #endif
