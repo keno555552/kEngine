@@ -10,7 +10,7 @@
 
 void MapChipField::Setup(const MapGrid& grid, const MapData* data) {
 	mapData_ = data;
-	ids_ = grid.ids;
+	cells_ = grid.cells;
 	numBlockVirtical_ = grid.Height();
 	numBlockHorizontal_ = grid.Width();
 	if (data) {
@@ -20,15 +20,19 @@ void MapChipField::Setup(const MapGrid& grid, const MapData* data) {
 }
 
 void MapChipField::ResetMapChipData() {
-	ids_.assign(numBlockVirtical_, std::vector<int>(numBlockHorizontal_, GetBlankId()));
+	cells_.assign(numBlockVirtical_, std::vector<Cell>(numBlockHorizontal_, Cell{}));
 }
 
 int MapChipField::GetIdByMap(MapIndex m) const {
-	return InRange(m) ? ids_[m.y][m.x] : GetBlankId();     // 範囲外は空白
+	return InRange(m) ? cells_[m.y][m.x].id : GetBlankId();     // 範囲外は空白
+}
+
+const Cell* MapChipField::GetCellByMap(MapIndex m) const { 
+	return InRange(m) ? &cells_[m.y][m.x] : nullptr;
 }
 
 void MapChipField::SetIdByMap(MapIndex m, int id) {
-	if (InRange(m)) ids_[m.y][m.x] = id;
+	if (InRange(m)) cells_[m.y][m.x].id = id;
 }
 
 const MapUnit* MapChipField::GetUnitByMap(MapIndex m) const {
