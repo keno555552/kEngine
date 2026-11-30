@@ -2,30 +2,24 @@
 #include "Matrix4x4.h"
 
 Vector4 Vector4::operator/=(const float& target) {
-	return { x / target, y / target , z / target, w / target };
+	x /= target; y /= target; z /= target; w /= target;
+	return *this;
 }
 
-Vector4 Vector4::operator+(const Vector4& target) {
+Vector4 Vector4::operator+(const Vector4& target) const {
     return { x + target.x, y + target.y , z + target.z, w + target.w };
 }
 
-Vector4 Vector4::operator-(const Vector4& target) {
+Vector4 Vector4::operator-(const Vector4& target) const {
     return { x - target.x, y - target.y , z - target.z, w - target.w };
+}
+
+Vector4 Vector4::operator*(const float& target) const {
+	return { x * target, y * target, z * target, w * target };
 }
 
 Vector4 Vector4::operator=(const Vector4& target) {
 	return { x = target.x, y = target.y , z = target.z, w = target.w };
-}
-
-Vector4 Vector4::operator*(const Matrix4x4& target) {
-	Vector4 result;
-
-	result.x = x * target.m[0][0] + y * target.m[1][0] + z * target.m[2][0] + w * target.m[3][0];
-	result.y = x * target.m[0][1] + y * target.m[1][1] + z * target.m[2][1] + w * target.m[3][1];
-	result.z = x * target.m[0][2] + y * target.m[1][2] + z * target.m[2][2] + w * target.m[3][2];
-	result.w = x * target.m[0][3] + y * target.m[1][3] + z * target.m[2][3] + w * target.m[3][3];
-
-	return result;
 }
 
 Vector4 operator*(const Vector4& v, const Matrix4x4& m) {

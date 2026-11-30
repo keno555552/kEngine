@@ -58,39 +58,26 @@ void ParticleEmitter::Update() {
 		/// 位置更新
 		p.nowTranslate += p.velocity * deltaTime;
 
+		/// 補間係数（0.0f～1.0f）
+		const float t = p.life.parameter_ / p.life.maxTime_;
+
 		/// 縮放插值
-		p.nowScale = {
-			Lerp(p.startScale.x, p.endScale.x, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startScale.y, p.endScale.y, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startScale.z, p.endScale.z, p.life.parameter_, p.life.maxTime_)
-		};
+		p.nowScale = Lerp(p.startScale, p.endScale, t);
 
 		/// 旋轉插值
-		p.nowRotate = {
-			Lerp(p.startRotate.x, p.endRotate.x, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startRotate.y, p.endRotate.y, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startRotate.z, p.endRotate.z, p.life.parameter_, p.life.maxTime_)
-		};
+		p.nowRotate = Lerp(p.startRotate, p.endRotate, t);
 
 		/// 顏色插值
-		p.nowColor = {
-			std::clamp(Lerp(p.startColor.x, p.endColor.x, p.life.parameter_, p.life.maxTime_),0.0f,1.0f),
-			std::clamp(Lerp(p.startColor.y, p.endColor.y, p.life.parameter_, p.life.maxTime_),0.0f,1.0f),
-			std::clamp(Lerp(p.startColor.z, p.endColor.z, p.life.parameter_, p.life.maxTime_),0.0f,1.0f),
-			std::clamp(Lerp(p.startColor.w, p.endColor.w, p.life.parameter_, p.life.maxTime_),0.0f,1.0f)
-		};
+		p.nowColor = Lerp(p.startColor, p.endColor, t);
+		p.nowColor.x = std::clamp(p.nowColor.x, 0.0f, 1.0f);
+		p.nowColor.y = std::clamp(p.nowColor.y, 0.0f, 1.0f);
+		p.nowColor.z = std::clamp(p.nowColor.z, 0.0f, 1.0f);
+		p.nowColor.w = std::clamp(p.nowColor.w, 0.0f, 1.0f);
 
 		/// UV 插值
-		p.nowUVTranslate = {
-			Lerp(p.startUVTranslate.x, p.endUVTranslate.x, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startUVTranslate.y, p.endUVTranslate.y, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startUVTranslate.z, p.endUVTranslate.z, p.life.parameter_, p.life.maxTime_)
-		};
-		p.nowUVRotate = Lerp(p.startUVRotate, p.endUVRotate, p.life.parameter_, p.life.maxTime_);
-		p.nowUVScale = {
-			Lerp(p.startUVScale.x, p.endUVScale.x, p.life.parameter_, p.life.maxTime_),
-			Lerp(p.startUVScale.y, p.endUVScale.y, p.life.parameter_, p.life.maxTime_)
-		};
+		p.nowUVTranslate = Lerp(p.startUVTranslate, p.endUVTranslate, t);
+		p.nowUVRotate = Lerp(p.startUVRotate, p.endUVRotate, t);
+		p.nowUVScale = Lerp(p.startUVScale, p.endUVScale, t);
 
 		/// 阻尼
 		p.velocity *= std::exp(-p.prototype->damping * deltaTime);
