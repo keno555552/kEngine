@@ -1,0 +1,20 @@
+{
+    "kind": "Effect",
+    "links": [
+        "EmitterLink/HitImpactToSpark.json",
+        "EmitterLink/HitImpactToRock.json"
+    ],
+    "name": "Hit",
+    "particles": [
+        {
+            "isRoot": true,
+            "path": "Particle/HitImpact.json"
+        },
+        {
+            "isRoot": true,
+            "path": "Particle/HitSpark.json"
+        }
+    ],
+    "relativePaths": true,
+    "version": 1
+}

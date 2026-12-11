@@ -13,6 +13,7 @@ ShaderFactory::ShaderFactory() {
 	shaderRegistry_[RenderModelType::DebugLine] = [this](PSOKey& key) { return CompileShaderByFileName("DebugLine", key); };
 	shaderRegistry_[RenderModelType::Environment] = [this](PSOKey& key) { return CompileShaderByFileName("SkyCube", key); };
 	shaderRegistry_[RenderModelType::FlameNeonGlow] = [this](PSOKey& key) { return CompileShaderByFileName("FlameNeonGlow", key); };
+	shaderRegistry_[RenderModelType::Liquid] = [this](PSOKey& key) { return CompileShaderByFileName("Liquid", key); };
 
 	/// PostProcess用の描画モデル
 	shaderRegistry_[RenderModelType::FullscreenQuad] = [this](PSOKey& key) { return CompileScreenQuad(key); };
@@ -85,6 +86,7 @@ ShaderPair ShaderFactory::Compile3DShader(PSOKey& key) {
 	checkCompileResult(shaderPair);
 	return shaderPair;
 }
+
 
 /// =============================== Checker =============================== ///
 

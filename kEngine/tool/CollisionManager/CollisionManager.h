@@ -27,7 +27,8 @@ public:
 
 private:
 	//void MapCollisionCircle();
-	bool PlayerMapCollision();
+	void PlayerMapCollision();
+	void PlayerSwingMapCollision();
 	void PlayerEnemyCollision();
 	void PlayerBackPointCollision();
 	void PlayerSignCollision();

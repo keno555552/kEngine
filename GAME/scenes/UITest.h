@@ -43,6 +43,7 @@ private:
 	int smallStageHandel_ = 0;
 	int objectHandle_ = 0;
 	int BGObjectHandle_ = 0;
+	int waterTubeHandle_ = 0;
 
 	/// テキスチャーハンドル
 	int whiteTextureHandle_ = 0;
@@ -71,12 +72,20 @@ private:
 	std::unique_ptr<Panel> panel_ = nullptr;
 	std::unique_ptr<DefaultMenu> defaultMenu_ = nullptr;
 
+	std::unique_ptr<Object> waterTube_ = nullptr;
+
 	/// =============== フラグ ================///
 	bool useDebugCamera = false;
 
 	bool isHit = false;
 
 	bool isPress_ = false;
+
+
+	/// 液体テストの調整値
+	float waterLevel_[2] = { 0.7f, 0.4f };
+	Vector2 waterTilt_[2] = { { 0.0f, 0.0f },{ 0.0f, 0.0f } };   // 傾き（X / Z）
+	static constexpr float kWaterHalfHeight = 2.7748f;          // 液体モデルの半分の高さ（原点から上端まで）
 
 	/// =============== その他 ================///
 

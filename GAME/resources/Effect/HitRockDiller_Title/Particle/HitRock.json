@@ -1,0 +1,540 @@
+{
+    "burstCount": 7,
+    "damping": 0.0,
+    "dampingRandom": 0.0,
+    "emitIntervalRandom": 0.0,
+    "emitNumRandom": 3.0,
+    "emitRate": 0.0,
+    "endColor": [
+        1.0,
+        1.0,
+        1.0,
+        0.0
+    ],
+    "endColorRandom": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ],
+    "endRotation": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "endRotationRandom": [
+        3.5,
+        3.5,
+        3.5
+    ],
+    "endScale": [
+        0.20000000298023224,
+        0.20000000298023224,
+        0.20000000298023224
+    ],
+    "endScaleRandom": [
+        0.5,
+        0.5,
+        0.5
+    ],
+    "gravity": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "isConstantColor": false,
+    "isConstantRotation": false,
+    "isConstantScale": false,
+    "kind": "Particle",
+    "lifetime": 1.0,
+    "lifetimeRandomness": 0.0,
+    "name": "HitRock",
+    "objectList": [
+        {
+            "isBillboard": false,
+            "mainTransform": {
+                "rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "translate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "model": {
+                "path": "../../../Object/BrokenRock/brokenRockPlace.gltf",
+                "type": "file"
+            },
+            "parts": [
+                {
+                    "material": {
+                        "blendModeType": 1,
+                        "depthStencilType": 1,
+                        "enableLighting": true,
+                        "heightScale": 2.0,
+                        "intensity": 1.0,
+                        "lightModelType": 4,
+                        "rasterizerMode": 0,
+                        "reflectiveStrength": 0.0,
+                        "renderModelType": 0,
+                        "shininess": 32.0,
+                        "textureColor": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor2": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor3": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureHandle": "../../../texture/stone.png",
+                        "useModelTexture": false,
+                        "uvRotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "uvScale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "uvTranslate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    "name": "Part0",
+                    "transform": {
+                        "rotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "scale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "translate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                },
+                {
+                    "material": {
+                        "blendModeType": 1,
+                        "depthStencilType": 1,
+                        "enableLighting": true,
+                        "heightScale": 2.0,
+                        "intensity": 1.0,
+                        "lightModelType": 4,
+                        "rasterizerMode": 0,
+                        "reflectiveStrength": 0.0,
+                        "renderModelType": 0,
+                        "shininess": 32.0,
+                        "textureColor": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor2": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor3": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureHandle": "../../../texture/stone.png",
+                        "useModelTexture": false,
+                        "uvRotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "uvScale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "uvTranslate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    "name": "Part1",
+                    "transform": {
+                        "rotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "scale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "translate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                },
+                {
+                    "material": {
+                        "blendModeType": 1,
+                        "depthStencilType": 1,
+                        "enableLighting": true,
+                        "heightScale": 2.0,
+                        "intensity": 1.0,
+                        "lightModelType": 4,
+                        "rasterizerMode": 0,
+                        "reflectiveStrength": 0.0,
+                        "renderModelType": 0,
+                        "shininess": 32.0,
+                        "textureColor": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor2": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureColor3": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "textureHandle": "../../../texture/stone.png",
+                        "useModelTexture": false,
+                        "uvRotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "uvScale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "uvTranslate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    "name": "Part2",
+                    "transform": {
+                        "rotate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ],
+                        "scale": [
+                            1.0,
+                            1.0,
+                            1.0
+                        ],
+                        "translate": [
+                            0.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "partTracks": [
+        {
+            "endRotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "endRotationRandom": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "endScale": [
+                0.20000000298023224,
+                0.20000000298023224,
+                0.20000000298023224
+            ],
+            "endScaleRandom": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "isConstantRotation": false,
+            "isConstantScale": false,
+            "startPosition": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startPositionRandom": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startRotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startRotationRandom": [
+                3.5,
+                3.5,
+                3.5
+            ],
+            "startScale": [
+                0.20000000298023224,
+                0.20000000298023224,
+                0.20000000298023224
+            ],
+            "startScaleRandom": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "startSpeedRandom": [
+                1.5,
+                1.5,
+                1.5
+            ],
+            "startVelocity": [
+                0.0,
+                3.5,
+                0.0
+            ],
+            "startVelocityRandom": [
+                2.5,
+                2.5,
+                2.5
+            ],
+            "uvRotateEnd": 0.0,
+            "uvRotateStart": 0.0,
+            "uvScaleEnd": [
+                1.0,
+                1.0
+            ],
+            "uvScaleStart": [
+                1.0,
+                1.0
+            ],
+            "uvTranslateEnd": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "uvTranslateStart": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "endRotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "endRotationRandom": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "endScale": [
+                0.20000000298023224,
+                0.20000000298023224,
+                0.20000000298023224
+            ],
+            "endScaleRandom": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "isConstantRotation": false,
+            "isConstantScale": false,
+            "startPosition": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startPositionRandom": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startRotation": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "startRotationRandom": [
+                3.5,
+                3.5,
+                3.5
+            ],
+            "startScale": [
+                0.20000000298023224,
+                0.20000000298023224,
+                0.20000000298023224
+            ],
+            "startScaleRandom": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "startSpeedRandom": [
+                1.5,
+                1.5,
+                1.5
+            ],
+            "startVelocity": [
+                0.0,
+                3.5,
+                0.0
+            ],
+            "startVelocityRandom": [
+                2.5,
+                2.5,
+                2.5
+            ],
+            "uvRotateEnd": 0.0,
+            "uvRotateStart": 0.0,
+            "uvScaleEnd": [
+                1.0,
+                1.0
+            ],
+            "uvScaleStart": [
+                1.0,
+                1.0
+            ],
+            "uvTranslateEnd": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "uvTranslateStart": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ],
+    "renderType": 0,
+    "startColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+    ],
+    "startColorRandom": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+    ],
+    "startPosition": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "startPositionRandom": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "startRotation": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "startRotationRandom": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "startScale": [
+        0.20000000298023224,
+        0.20000000298023224,
+        0.20000000298023224
+    ],
+    "startScaleRandom": [
+        0.5,
+        0.5,
+        0.5
+    ],
+    "startSpeedRandom": [
+        1.5,
+        1.5,
+        1.5
+    ],
+    "startVelocity": [
+        0.0,
+        3.5,
+        0.0
+    ],
+    "startVelocityRandom": [
+        2.5,
+        2.5,
+        2.5
+    ],
+    "uvRotateEnd": 0.0,
+    "uvRotateStart": 0.0,
+    "uvScaleEnd": [
+        1.0,
+        1.0
+    ],
+    "uvScaleStart": [
+        1.0,
+        1.0
+    ],
+    "uvTranslateEnd": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "uvTranslateStart": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "version": 1
+}

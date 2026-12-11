@@ -175,6 +175,9 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12Resource> debugLineVB_;
 	D3D12_VERTEX_BUFFER_VIEW debugLineVBView_{};
 	size_t debugLineVertexBufferSize_ = 0;
+	int debugLineInstanceCapacity_ = 0;     // インスタンスバッファの本数
+	int debugLineUnusedFrames_ = 0;         // 線が無いフレームが続いた数
+	static constexpr int kDebugLineReleaseFrames = 120;   // これだけ使われなければ頂点バッファを解放
 
 	/// GPUにMaterialを探す用のリスト
 	int* materialIndexList_ = nullptr;

@@ -269,9 +269,7 @@ MapUnit MapReader::JsonToUnit(const nlohmann::json& j, const std::string& baseDi
 		}
 	} else if (type == "engine") {
 		const std::string engineName = model.value("engine", std::string());
-		for (const auto& [t, name] : EnumNameMap<EngineModelType>) {
-			if (name == engineName) u.engineModel = t;
-		}
+		if (auto t = FindEnumByName<EngineModelType>(engineName)) u.engineModel = *t;
 		u.engineParams = JsonToEngineParams(model.value("params", nlohmann::json::object()));
 		if (u.engineModel != EngineModelType::None) u.modelHandle = GetEngineModelHandle(u.engineModel, u.engineParams);
 	}
@@ -287,11 +285,10 @@ MapUnit MapReader::JsonToUnit(const nlohmann::json& j, const std::string& baseDi
 int MapReader::GetEngineModelHandle(EngineModelType type, const EngineModelParams& p) {
 	const EngineModelParams def{};
 	switch (type) {
-	case EngineModelType::Plane:    return config::default_Plane_MeshBufferHandle_;
-	case EngineModelType::Triangle: return config::default_Triangle_MeshBufferHandle_;
-	case EngineModelType::Cube:     return config::default_Cube_MeshBufferHandle_;
 	case EngineModelType::Sphere: {
-		if (p.sphereLat == def.sphereLat && p.sphereLong == def.sphereLong) return config::default_Sphere_MeshBufferHandle_;
+		if (p.sphereLat == def.sphereLat && 
+			p.sphereLong == def.sphereLong) 
+			break;
 		const std::string key = "Sphere_" + std::to_string(p.sphereLat) + "_" + std::to_string(p.sphereLong);
 		if (auto it = engineModelCache_.find(key); it != engineModelCache_.end()) return it->second;
 		SphereBuildMaterial m;
@@ -300,8 +297,10 @@ int MapReader::GetEngineModelHandle(EngineModelType type, const EngineModelParam
 		return engineModelCache_[key] = system_->CreateEngineModel(m);
 	}
 	case EngineModelType::Ring: {
-		if (p.ringDivide == def.ringDivide && p.ringOuter == def.ringOuter && p.ringInner == def.ringInner)
-			return config::default_Ring_MeshBufferHandle_;
+		if (p.ringDivide == def.ringDivide &&
+			p.ringOuter == def.ringOuter &&
+			p.ringInner == def.ringInner)
+			break;
 		const std::string key = "Ring_" + std::to_string(p.ringDivide) + "_" + std::to_string(p.ringOuter) + "_" + std::to_string(p.ringInner);
 		if (auto it = engineModelCache_.find(key); it != engineModelCache_.end()) return it->second;
 		RingBuildMaterial m;
@@ -311,9 +310,11 @@ int MapReader::GetEngineModelHandle(EngineModelType type, const EngineModelParam
 		return engineModelCache_[key] = system_->GetResourceManager()->CreateEngineModel(m);
 	}
 	case EngineModelType::Cylinder: {
-		if (p.cylinderDivide == def.cylinderDivide && p.cylinderTop == def.cylinderTop &&
-			p.cylinderBottom == def.cylinderBottom && p.cylinderHeight == def.cylinderHeight && !p.cylinderReverseY)
-			return config::default_Cylinder_MeshBufferHandle_;
+		if (p.cylinderDivide == def.cylinderDivide && 
+			p.cylinderTop == def.cylinderTop &&
+			p.cylinderBottom == def.cylinderBottom && 
+			p.cylinderHeight == def.cylinderHeight && !p.cylinderReverseY)
+			break;
 		const std::string key = "Cylinder_" + std::to_string(p.cylinderDivide) + "_" + std::to_string(p.cylinderTop) + "_" +
 			std::to_string(p.cylinderBottom) + "_" + std::to_string(p.cylinderHeight) + "_" + std::to_string(p.cylinderReverseY);
 		if (auto it = engineModelCache_.find(key); it != engineModelCache_.end()) return it->second;
@@ -325,6 +326,8 @@ int MapReader::GetEngineModelHandle(EngineModelType type, const EngineModelParam
 		m.isReverseY = p.cylinderReverseY;
 		return engineModelCache_[key] = system_->CreateEngineModel(m);
 	}
-	default: return -1;
+	default: break;
 	}
+	/// Plane／Triangle／Cube、または数値がデフォルトのまま → 起動時に作ったモデル
+	return GetDefaultEngineModelHandle(type);
 }

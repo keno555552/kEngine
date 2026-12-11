@@ -130,7 +130,7 @@ public:
 	MaterialForGPU* GetInstanceListMaterial() { return instancingListMaterialGPU_; }
 
 	/// =========== WVP関連
-	void SetInstanceListDL(TransformationMatrix* instancingListDL) { instancingListDL_ = instancingListDL; }
+	void SetInstanceListDL(TransformationMatrix* instancingListDL, int capacity) { instancingListDL_ = instancingListDL; maxDebugLineInstance = capacity; }
 	void SetInstanceList2D(TransformationMatrix* instancingList2D) { instancingList2D_ = instancingList2D; }
 	void SetInstanceList3D(TransformationMatrix* instancingList3D) { instancingList3D_ = instancingList3D; }
 	void SetInstanceListParticle(TransformationMatrix* instancingListParticleC) { instancingListParticleC_ = instancingListParticleC; }

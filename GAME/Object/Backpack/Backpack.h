@@ -12,10 +12,11 @@ static inline const int dontHaveItem = -1;
 /// アイテムの種類（ビットフラグ：BPItemCantAdd のマスクに使う → 必ず 2 の累乗）
 enum class BPItemID {
 	None = 0,
-	Gun,
+	HandGun,
+	RopeGun,
 	Pickaxe,
-	// Cristal = 1 << 2,
-	// Gold = 1 << 3,
+	// Cristal,
+	// Gold,
 	kCount,
 };
 
@@ -28,8 +29,9 @@ enum class BPItemKind {
 
 /// ID → 分類 の対照表（新しいアイテムはここに 1 行足す）
 static inline const std::unordered_map<BPItemID, BPItemKind> BPItemKindTable = {
-	{ BPItemID::Gun,     BPItemKind::Loadable },
-	{ BPItemID::Pickaxe, BPItemKind::Unique },
+	{ BPItemID::HandGun,     BPItemKind::Loadable },
+	{ BPItemID::RopeGun,     BPItemKind::Loadable },
+	{ BPItemID::Pickaxe,	 BPItemKind::Unique },
 };
 
 /// ビットマスクが要る所だけ変換（None は 0）
@@ -38,11 +40,11 @@ constexpr int BPItemBit(BPItemID id) {
 }
 
 /// 拾えない物（装備類）の既定値。実際に使うのは各 BPItem の cantAdd_
-static inline const int kBPItemCantAddDefault = (int)BPItemID::Gun | (int)BPItemID::Pickaxe;
+static inline const int kBPItemCantAddDefault = (int)BPItemID::HandGun | (int)BPItemID::Pickaxe;
 
 /// 装備できる物と、切り替えの順番（滾輪・選択圏で使う）
 static inline const BPItemID kBPEquipOrder[] = { 
-	BPItemID::Gun, 
+	BPItemID::HandGun, 
 	BPItemID::Pickaxe 
 };
 

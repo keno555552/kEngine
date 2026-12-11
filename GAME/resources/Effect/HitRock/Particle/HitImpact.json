@@ -156,6 +156,7 @@
             ]
         }
     ],
+    "partTracks": [],
     "renderType": 0,
     "startColor": [
         1.0,
@@ -210,6 +211,26 @@
         0.0
     ],
     "startVelocityRandom": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "uvRotateEnd": 0.0,
+    "uvRotateStart": 0.0,
+    "uvScaleEnd": [
+        1.0,
+        1.0
+    ],
+    "uvScaleStart": [
+        1.0,
+        1.0
+    ],
+    "uvTranslateEnd": [
+        0.0,
+        0.0,
+        0.0
+    ],
+    "uvTranslateStart": [
         0.0,
         0.0,
         0.0

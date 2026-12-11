@@ -27,15 +27,7 @@ enum class EngineModelType {
 	Cylinder,
 	NumOfEngineModel
 };
-template <>
-inline const std::map<EngineModelType, std::string> EnumNameMap<EngineModelType> = {
-	{ EngineModelType::Plane,    "Plane" },
-	{ EngineModelType::Triangle, "Triangle" },
-	{ EngineModelType::Cube,     "Cube" },
-	{ EngineModelType::Sphere,   "Sphere" },
-	{ EngineModelType::Ring,     "Ring" },
-	{ EngineModelType::Cylinder, "Cylinder" },
-};
+
 /// 内蔵モデルを作る時の数値（初期値 = エンジン起動時に作られるデフォルトモデルと同じ）
 struct EngineModelParams {
 	int   sphereLat = 10;
@@ -211,3 +203,36 @@ public:
 	static int default_RenderTargetFormatType_;
 };
 
+/// 内蔵モデルの情報：名前＋起動時に作られるデフォルトモデルのハンドル
+/// （ハンドルは起動時に決まるので、値ではなく変数のアドレスを持つ）
+template <>
+struct EnumInfo<EngineModelType> {
+	std::string name;
+	const int* defaultHandle;
+};
+
+template <>
+inline const std::map<EngineModelType, EnumInfo<EngineModelType>> EnumInfoMap<EngineModelType> = {
+	{ EngineModelType::Plane,{ "Plane",    &config::default_Plane_MeshBufferHandle_ } },
+	{ EngineModelType::Triangle,{ "Triangle", &config::default_Triangle_MeshBufferHandle_ } },
+	{ EngineModelType::Cube,{ "Cube",     &config::default_Cube_MeshBufferHandle_ } },
+	{ EngineModelType::Sphere,{ "Sphere",   &config::default_Sphere_MeshBufferHandle_ } },
+	{ EngineModelType::Ring,{ "Ring",     &config::default_Ring_MeshBufferHandle_ } },
+	{ EngineModelType::Cylinder,{ "Cylinder", &config::default_Cylinder_MeshBufferHandle_ } },
+};
+
+/// 種類 → デフォルトハンドル（None など表にないものは -1）
+inline int GetDefaultEngineModelHandle(EngineModelType type) {
+	const auto& infoMap = EnumInfoMap<EngineModelType>;
+	const auto it = infoMap.find(type);
+	return (it != infoMap.end()) ? *it->second.defaultHandle : -1;
+}
+
+/// ハンドル → 種類（内蔵モデルでなければ None ＝ ファイルモデル）
+inline EngineModelType FindEngineModelType(int handle) {
+	if (handle < 0) return EngineModelType::None;
+	for (const auto& [type, info] : EnumInfoMap<EngineModelType>) {
+		if (*info.defaultHandle == handle) return type;
+	}
+	return EngineModelType::None;
+}

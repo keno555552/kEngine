@@ -10,8 +10,9 @@
 #include "GAME\Object\SignBoard\SignBoard.h"
 #include "GAME\Object\BackPoint\BackPoint.h"
 #include "GAME\Object\Driller\Driller.h"
-#include "tool\CollisionManager\CollisionManager.h"
 #include "GAME\resources\PostProcessPreset\PPP_GlitchScreen.h"
+#include "GAME\scenes\StageSpawner.h"
+#include "tool\CollisionManager\CollisionManager.h"
 #include "Tool\MapBulider\MapChipManager.h"
 #include "Camera/GameCamera.h"
 #include <memory>
@@ -62,11 +63,9 @@ private:
 	/// =========== テキスチャハンドル ============///
 	/// モデルハンドル
 	int MH_skydome_ = 0;
-	int MH_player_ = 0;
 	int MH_underGround_ = 0;
 	int MH_bullet_ = 0;
 	int MH_object_ = 0;
-	int MH_enemy_ = 0;
 	int MH_backPoint_ = 0;
 	int MH_driller_ = 0;
 
@@ -79,9 +78,6 @@ private:
 	int TH_rock_ = 0;
 
 	int TH_buleSkySkydome_ = 0;
-
-	int TH_hpUI_ = 0;
-	int TH_hpUI_empty_ = 0;
 
 	int TH_ReflectTexture_ = 0;
 
@@ -107,8 +103,6 @@ private:
 	
 	Object* backSign_ = nullptr;
 
-	SimpleSprite* hpUI_[3] = { nullptr,nullptr,nullptr };
-
 	std::vector<std::unique_ptr <Sign>> signList_;
 
 	std::unique_ptr<SignBoard> signBoard_;
@@ -116,18 +110,14 @@ private:
 	std::unique_ptr<Driller> driller_;
 
 	std::unique_ptr<MapChipManager> mapChipManager_;
+	std::unique_ptr<StageSpawner> stageSpawner_;
+
 	std::vector<Bullet*> bulletList_;
 	std::vector<Enemy*> enemyList_;
 	std::set<std::string> unhandledMapUnits_;   // デバッグ用：生成されなかった物の名前
 
 	/// ========== 当たり判定マネージャー =========///
 	CollisionManager collisionManager_;
-
-	/// ============== map対応名前 =============///
-	std::string playerName_ = "kPlayer";
-	std::string enemyName_ = "kEnemy";
-	std::string shipSpawnPointName_ = "kShipPoint";
-	std::string signName_ = "kSign";
 
 	/// =============== フラグ ================///
 	bool useDebugCamera = false;
@@ -153,10 +143,6 @@ private:
 	void StartTransition(SceneOutcome outcome);
 
 	/// =============== 生成関連 ===============///
-	Player* CreatePlayer(const MapReader::SpawnInfo& s);
-	Enemy* CreateEnemy(const MapReader::SpawnInfo& s);
-	BackPoint* CreateBackPoint(const MapReader::SpawnInfo& s);
-	Sign* CreateSign(const MapReader::SpawnInfo& s);
 	void SpawnDefault(const MapReader::SpawnInfo& s);
 	void SetupGameCamera();
 };

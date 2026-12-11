@@ -20,7 +20,6 @@ static const float Driller_OnOffTime = 0.1f;
 
 /// ===== 落下・ドリル・ドア ===== ///
 static inline const float kDrillerCallHeight = 10.0f;		// 生成点の何マス上から降りるか
-static inline const float kDrillerCallRangeCell = 5.0f;     // プレイヤーが何マス以内で呼ばれるか
 static inline const float kDrillerLandOffsetY = -0.5f;		// 生成点（マスの中心）→ 地面の上
 static inline const float kDrillerTipOffset = 0.375f;		// 本体の底 → ドリルの先
 static inline const float kDrillerDrillSpinSpeed = 3.0f;    // ドリル回転速度（rad/s）
@@ -29,8 +28,8 @@ static inline const float kDrillerDoorOpenAngle = 0.85f;    // ドアの開く�
 static inline const int	kDrillerDrillHalfWidthCell = 1;		// ドリルの幅：中心から左右に何マス（1 → 左中右の 3 マス）
 
 /// ===== 乗り込み判定 ===== ///
-static inline const float kDrillerBoardHalfWidth = 0.6f;   // 乗り込み判定：横の半分
-static inline const float kDrillerBoardHeight = 1.0f;   // 乗り込み判定：本体の底からの高さ
+static inline const float kDrillerBoardHalfWidth = 0.6f;	// 乗り込み判定：横の半分
+static inline const float kDrillerBoardHeight = 1.0f;		// 乗り込み判定：本体の底からの高さ
 
 class Driller :public Object
 {
@@ -69,9 +68,11 @@ public:
 	/// ドリルの先
 	Vector3 GetTipPoint() const;
 	/// ブロックを壊した：速度 0 から落ち直す
-	void OnDrillHit() { velocity_.y = 0.0f; }
+	void OnDrillHit() { velocity_.y = 0.0f; hasImpact_ = true; }
 	/// ② で停止点に着いた瞬間を 1 回だけ受け取る
 	bool ConsumeArrived() { const bool r = justArrived_; justArrived_ = false; return r; }
+	/// 地面に当たった（ブロックを壊した / 着地した）イベント。取り出したら消える
+	bool PopImpact() { const bool r = hasImpact_; hasImpact_ = false; return r; }
 
 	/// 落下を止める（着地・衝突時）
 	void StopFall();
@@ -165,6 +166,7 @@ private:
 	/// 動作フラグ
 	bool isVisible_ = true;
 	bool isFalling_ = false;
+	bool hasImpact_ = false;   // 地面に当たったイベント（カメラの揺れ用）
 	bool isDrilling_ = false;
 	bool hasStopPoint_ = false;    // 止まるポイントがあるかどうか
 	bool justArrived_ = false;

@@ -16,11 +16,11 @@ typedef struct Matrix4x4 {
 	Matrix4x4 Transpose();
 
 	///演算子再定義
-	Matrix4x4 operator+(const Matrix4x4& target);
-	Matrix4x4 operator-(const Matrix4x4& target);
-	Matrix4x4 operator*(const Matrix4x4& target);
+	Matrix4x4 operator+(const Matrix4x4& target)const;
+	Matrix4x4 operator-(const Matrix4x4& target)const;
+	Matrix4x4 operator*(const Matrix4x4& target)const;
 	Matrix4x4& operator=(const Matrix4x4& target);
-	Matrix4x4 operator*(const float& target);
+	Matrix4x4 operator*(const float& target)const;
 	friend Matrix4x4 operator*(float target, const Matrix4x4& vec);
 
 	bool operator==(const Matrix4x4& target)const;

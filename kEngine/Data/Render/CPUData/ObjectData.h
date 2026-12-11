@@ -61,20 +61,29 @@ private:
 
 class ObjectData {
 public:
+
+	/// ======================== Data ======================== ///
+	/// Object のパーツ（モデルの部位）ごとの情報
 	std::vector<ObjectPart> objectParts_;
 
+	/// objectそのもののposition
 	ObjectPart mainPosition{};
 
+	/// モデルのハンドル
 	int modelHandle_ = 0;
 
+	/// 消す用
 	bool isDelete_ = false;
 
+	/// ビルドボードがどうか
 	bool isBillboard_ = false;
 
+	/// アニメション使ってるかどうか
 	bool isControlledByAnimation_ = false;
 
+	/// 持たされるobject
 	Object* ownerObject = nullptr;	// ObjectDataをObject(皮)のポインタを持つと色々便利になるからやる
 
+	/// ついでいくobject
 	ObjectPart* followObject_ = nullptr;
 };
-

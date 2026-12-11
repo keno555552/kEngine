@@ -37,7 +37,13 @@ public:
 	void ClearBounds() { hasBounds_ = false; }
 
 	/// ================= 演出 ================= ///
+	/// 画面揺れ（Shake)
 	void Shake(float power, float time);
+	/// 反動 (Kick)
+	void Kick(const Vector3& dir, float power);
+	void SetKickReturnSpeed(float k) { kickReturnK_ = k; }
+	void SetKickMax(float max) { kickMax_ = max; }
+
 	void ZoomTo(float z, float time);
 	/// 指定位置を見に行く（プレイヤー追従は止まる）
 	void FocusTo(const Vector3& point, float time);
@@ -48,19 +54,6 @@ public:
 	bool IsFocusArrived() const { return isFocus_ && focusTimer_.GetIsMax(); }
 	const Vector3& GetCenter() const { return currentPos_; }
 
-#ifdef USE_IMGUI
-	void ImGuiPart();
-#endif
-
-private:
-	void FollowUpdate(const Vector3& playerPos, float moveDir, float dt);
-	void FocusUpdate();
-	void ZoomUpdate();
-	Vector3 ShakeUpdate();
-	Vector3 ClampToBounds(const Vector3& center) const;
-	Vector2 GetViewHalfSize() const;
-
-	static float SmoothStep(float t) { return t * t * (3.0f - 2.0f * t); }
 
 private:
 	kEngine* system_ = nullptr;          // 借り
@@ -83,10 +76,16 @@ private:
 	Vector2 boundsMin_{}, boundsMax_{};
 
 	/// ===== 演出 ===== ///
+	/// 画面揺れ
 	bool isShaking_ = false;
 	float shakePower_ = 0.0f;
 	Timer shakeTimer_;
 	std::mt19937 rng_{ std::random_device{}() };
+
+	/// 反動
+	Vector3 kickOffset_{};               // 今押されている量
+	float kickReturnK_ = 15.0f;          // 戻る速さ（大きいほどすぐ戻る）
+	float kickMax_ = 0.5f;               // 押される量の上限（連射で飛びすぎないように）
 
 	bool isZooming_ = false;
 	float zoomFrom_ = 0.0f, zoomTo_ = 0.0f;
@@ -95,4 +94,19 @@ private:
 	bool isFocus_ = false;
 	Vector3 focusFrom_{}, focusTo_{};
 	Timer focusTimer_;
+
+private:
+#ifdef USE_IMGUI
+	void ImGuiPart();
+#endif
+	void FollowUpdate(const Vector3& playerPos, float moveDir, float dt);
+	void FocusUpdate();
+	void ZoomUpdate();
+	Vector3 KickUpdate(float dt);
+	Vector3 ShakeUpdate();
+	Vector3 ClampToBounds(const Vector3& center) const;
+	Vector2 GetViewHalfSize() const;
+
+	static float SmoothStep(float t) { return t * t * (3.0f - 2.0f * t); }
+
 };

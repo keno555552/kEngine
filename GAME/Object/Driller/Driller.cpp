@@ -122,6 +122,7 @@ void Driller::MoveUpdate() {
 		mainPosition.transform.translate.y = stopY_;
 		StopFall();
 		justArrived_ = true;
+		hasImpact_ = true;
 	}
 }
 

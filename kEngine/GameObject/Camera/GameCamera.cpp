@@ -25,7 +25,7 @@ void GameCamera::UpdateFollow(const Vector3& playerPos, float moveDir) {
 
 	/// 中心 + z のずれ + 揺れ → カメラへ
 	Transform t = CreateDefaultTransform();
-	t.translate = currentPos_ + Vector3{ 0.0f, 0.0f, offsetZ_ } + ShakeUpdate();
+	t.translate = currentPos_ + Vector3{ 0.0f, 0.0f, offsetZ_ } + ShakeUpdate() + KickUpdate(dt);
 	SetCamera(t);
 }
 
@@ -81,6 +81,24 @@ void GameCamera::Shake(float power, float time) {
 	isShaking_ = true;
 }
 
+void GameCamera::Kick(const Vector3& dir, float power) {
+	/// 撃った方向の反対へ押す（z は動かさない）
+	Vector3 d = { dir.x, dir.y, 0.0f };
+	const float len = std::sqrt(d.x * d.x + d.y * d.y);
+	if (len < 0.0001f) return;
+	kickOffset_ += d * (power / len);
+
+	/// 上限で切る
+	const float now = std::sqrt(kickOffset_.x * kickOffset_.x + kickOffset_.y * kickOffset_.y);
+	if (now > kickMax_) kickOffset_ = kickOffset_ * (kickMax_ / now);
+}
+
+Vector3 GameCamera::KickUpdate(float dt) {
+	/// 0 へ指数で戻る
+	kickOffset_ = kickOffset_ * std::exp(-kickReturnK_ * dt);
+	return kickOffset_;
+}
+
 Vector3 GameCamera::ShakeUpdate() {
 	if (!isShaking_) return {};
 	const bool isEnd = shakeTimer_.ToMix();
@@ -134,6 +152,9 @@ void GameCamera::ImGuiPart() {
 	ImGui::Text("Lead %.2f", leadX_);
 	ImGui::Text("Center (%.2f, %.2f)  Target (%.2f, %.2f)", currentPos_.x, currentPos_.y, targetPos_.x, targetPos_.y);
 	if (ImGui::Button("Shake")) Shake(0.2f, 0.3f);
+	ImGui::DragFloat("KickReturnK", &kickReturnK_, 0.5f, 0.0f, 100.0f);
+	ImGui::DragFloat("KickMax", &kickMax_, 0.01f, 0.0f, 5.0f);
+	if (ImGui::Button("Kick")) Kick({ 1.0f, 0.0f, 0.0f }, 0.15f);
 	ImGui::End();
 }
 #endif

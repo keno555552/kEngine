@@ -1,0 +1,13 @@
+{
+    "kind": "Effect",
+    "links": [],
+    "name": "SwingTrail",
+    "particles": [
+        {
+            "isRoot": true,
+            "path": "Particle/SwingTrail.json"
+        }
+    ],
+    "relativePaths": true,
+    "version": 1
+}

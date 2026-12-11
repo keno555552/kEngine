@@ -1,9 +1,10 @@
 #include "MapChipManager.h"
 #include <filesystem>
 #include "Object/Object.h"
+#include "kEngine.h"
 
 MapChipManager::MapChipManager(kEngine* system)
-	: reader_(std::make_unique<MapReader>(system)) {}
+	: system_(system), reader_(std::make_unique<MapReader>(system)) {}
 
 /// ============================== 読み込み ============================== ///
 
@@ -60,6 +61,8 @@ const MapData* MapChipManager::LoadMapData(const std::string& jsonPath) {
 void MapChipManager::Clear() {
 	layers_.clear();      // ブロック・field が先
 	dataStore_.clear();   // data は後
+	blockHP_.clear();
+	brokenBlock_.clear();
 }
 
 MapLayer* MapChipManager::GetLayer(int handle) {
@@ -107,7 +110,8 @@ bool MapChipManager::Break(const Vector3& position) {
 		const MapIndex m = f.GetMapIndexByPosition(position);
 		const MapUnit* unit = f.GetUnitByMap(m);   // 壊す前に何だったか
 		if (l->Break(m)) {
-			brokenBlock_.push_back({ f.GetWorldPosFromMapByMapIndex(m), unit ? unit->name : "" });   // 格子の中心
+			blockHP_.erase(MakeKey(m));   // 叩かれた記録を消す（Driller などで壊れた時も）
+			brokenBlock_.push_back({ f.GetWorldPosFromMapByMapIndex(m), unit ? unit->name : "" });
 			return true;
 		}
 	}
@@ -135,6 +139,15 @@ void MapChipManager::UpdateBlocks() {
 
 void MapChipManager::DrawBlocks(const Vector3& center, float drawRadius) {
 	for (auto& l : layers_) if (l) l->DrawBlocks(center, drawRadius);
+}
+
+std::optional<Vector3> MapChipManager::GetBlockCenterAt(const Vector3& position) const {
+	for (const auto& l : layers_) {
+		if (!l || !l->collision) continue;
+		const MapIndex m = l->GetField().GetMapIndexByPosition(position);
+		if (l->HasBlock(m)) return l->GetField().GetWorldPosFromMapByMapIndex(m);
+	}
+	return std::nullopt;
 }
 
 /// ============================== 問い合わせ ============================== ///
@@ -165,4 +178,58 @@ CollisionResult MapChipManager::GetMapCollisionCorrection(const AABB& box, const
 Vector2 MapChipManager::GetBlockSize() const {
 	const MapLayer* l = GetCollisionLayer();
 	return l ? l->GetField().GetBlockSize() : Vector2{ 1.0f, 1.0f };
+}
+
+BlockHitResult MapChipManager::Hit(const Vector3& position, float attack,
+	const std::string& hpName, const std::string& defName) {
+	for (auto& l : layers_) {
+		if (!l || !l->collision) continue;
+		const MapChipField& f = l->GetField();
+		const MapIndex m = f.GetMapIndexByPosition(position);
+		if (!l->HasBlock(m)) continue;
+
+		/// 初めて叩くブロックなら耐久を作る
+		const long long key = MakeKey(m);
+		auto it = blockHP_.find(key);
+		if (it == blockHP_.end()) {
+			const MapUnit* unit = f.GetUnitByMap(m);
+			const UnitProp* hp = unit ? unit->FindProp(hpName) : nullptr;
+			const UnitProp* def = unit ? unit->FindProp(defName) : nullptr;
+			StateCounter counter;
+			counter.Init(hp ? hp->value : 1.0f, def ? def->value : 0.0f, system_->GetTimeManager());
+			it = blockHP_.emplace(key, counter).first;
+		}
+
+		it->second.SuddenDamage(attack);   // 不死（hp マイナス）なら何も起きない
+		if (!it->second.IsDead()) return BlockHitResult::Damaged;
+
+		Break(position);                    // 耐久の記録も Break の中で消える
+		return BlockHitResult::Broken;
+	}
+	return BlockHitResult::None;
+}
+
+std::optional<AABB> MapChipManager::GetBlockAABBAt(const Vector3& position) const {
+	for (const auto& l : layers_) {
+		if (!l || !l->collision) continue;
+		const MapIndex m = l->GetField().GetMapIndexByPosition(position);
+		if (l->HasBlock(m)) return l->GetField().GetAABBByMapIndex(m);
+	}
+	return std::nullopt;
+}
+
+std::vector<AABB> MapChipManager::GetBlockAABBsAround(const Vector3& position, int radius) const {
+	std::vector<AABB> result;
+	for (const auto& l : layers_) {
+		if (!l || !l->collision) continue;
+		const MapChipField& f = l->GetField();
+		const MapIndex c = f.GetMapIndexByPosition(position);
+		for (int dy = -radius; dy <= radius; ++dy) {
+			for (int dx = -radius; dx <= radius; ++dx) {
+				const MapIndex m{ c.x + dx, c.y + dy };
+				if (l->HasBlock(m)) result.push_back(f.GetAABBByMapIndex(m));
+			}
+		}
+	}
+	return result;
 }

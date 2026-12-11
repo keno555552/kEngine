@@ -211,24 +211,26 @@ ParticleInstance ParticleEmitter::BuildParticle(const ParticlePrototype& pr, con
 
 	/// ============================== 初期状態設定 ============================== ///
 
+	// 線の回転で「飛ぶ方向」と「出る位置のずれ」も回す（Play で渡した向きに合わせる）
+	const Matrix4x4 emitterRot = MakeRotateMatrix4x4(emitterRotation);
 	// 初速
 	Vector3 rv = {
 		randomMaker_->randomFloat(-tr.startVelocityRandom.x, tr.startVelocityRandom.x),
 		randomMaker_->randomFloat(-tr.startVelocityRandom.y, tr.startVelocityRandom.y),
 		randomMaker_->randomFloat(-tr.startVelocityRandom.z, tr.startVelocityRandom.z)
 	};
-	p.velocity = rv + tr.startVelocity;
+	p.velocity = TransformDirection(rv + tr.startVelocity, emitterRot);
 
 	// 初期位置：Link から位置が来ていればそこ、なければ「線の位置 + startPosition（ずれ）」
 	const Vector3 basePos = (ov && ov->hasStartPosition)
 		? ov->startPosition
-		: emitterPosition + tr.startPosition;
+		: emitterPosition + TransformDirection(tr.startPosition, emitterRot);
 	Vector3 rp = {
 		randomMaker_->randomFloat(-tr.startPositionRandom.x, tr.startPositionRandom.x),
 		randomMaker_->randomFloat(-tr.startPositionRandom.y, tr.startPositionRandom.y),
 		randomMaker_->randomFloat(-tr.startPositionRandom.z, tr.startPositionRandom.z)
 	};
-	p.startTranslate = rp + basePos;
+	p.startTranslate = TransformDirection(rp, emitterRot) + basePos;
 
 	Vector3 ranScale = {
 		randomMaker_->randomFloat(1.0f - tr.startScaleRandom.x, 1.0f + tr.startScaleRandom.x),

@@ -109,6 +109,9 @@ void DrawDataCollector::CollectDebugLine(DebugLine* debugLine) {
 		debugLinesVertexBucket_.push_back(point);
 	}
 
+	/// インスタンス配列の外には書かない（足りない分は次のフレームで作り直される）
+	if (instanceCounterDL_ >= maxDebugLineInstance) return;
+
 	/// TransformMatrixを作るためのデータ収集
 	TransformationMatrix DLTM = DLWVPAdjustment(debugLine);
 	instancingListDL_[instanceCounterDL_].world = DLTM.world;
@@ -980,6 +983,9 @@ PSOKey DrawDataCollector::PSODecision(MaterialConfig& material) {
 		break;
 
 	default:
+		key.primitiveType = PrimitiveType::TRIANGLE;
+		break;
+	case RenderModelType::Liquid:
 		key.primitiveType = PrimitiveType::TRIANGLE;
 		break;
 	}
