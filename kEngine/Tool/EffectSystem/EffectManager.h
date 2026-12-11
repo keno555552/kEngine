@@ -37,6 +37,8 @@ public:
 	/// --- 使う --- ///
 	/// 指定した位置で発射（isRoot の線を撃つ。後は Link が繋ぐ）
 	void Play(int handle, const Vector3& position);
+	/// Transform で線を補正して発射（translate = 位置、rotate = 線の向き（粒子の向き＋飛ぶ方向）、scale = 粒子の大きさ）
+	void Play(int handle, const Transform& transform);
 	/// この Effect の線だけ一時停止
 	void PauseEffect(int handle, bool pause);
 	/// Effect の中の線の id（個別に止める・消すなど用）。無ければ -1

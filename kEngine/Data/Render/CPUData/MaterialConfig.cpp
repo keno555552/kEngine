@@ -111,6 +111,15 @@ void MaterialConfig::MakePSODebugLine() {
 
 }
 
+void MaterialConfig::MakePSOLiquid() {
+	lightModelType = (LightModelType) config::default_LightModel_;
+	renderModelType = RenderModelType::Liquid;
+	blendModeType = BlendModeType::AlphaBlend;
+	rasterizerMode = RasterizerMode::CullNone;
+	depthStencilType = (DepthStencilType)config::default_DepthStenctilState_;
+	enableLighting = false;
+}
+
 void SetBlendFlameNeonGlow(MaterialConfig* materialConfig){
 
 	materialConfig->lightModelType = LightModelType::FlameNeonGlow;

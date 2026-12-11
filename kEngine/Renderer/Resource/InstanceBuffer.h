@@ -31,6 +31,9 @@ public:
 			if (tileResource_) {
 				tileResource_->ClearResource();
 			}
+			if (srvHandleIndex_ >= 0) {
+				SrvManager::GetInstance()->Free(srvHandleIndex_);   // 古い SRV を返す（作り直すたびに減っていかないように）
+			}
 			instanceBufferPtr_ = nullptr;
 			isNull_ = true;
 			srvHandleIndex_ = -1;

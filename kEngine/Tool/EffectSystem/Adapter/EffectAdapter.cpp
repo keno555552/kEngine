@@ -26,17 +26,6 @@ namespace {
 		return result;
 	}
 
-	/// 内蔵モデルのハンドル → 種類（パーティクルはデフォルトの内蔵モデルしか使わないので、ハンドルで判定できる）
-	EngineModelType FindEngineModelType(int handle) {
-		if (handle == config::default_Plane_MeshBufferHandle_)    return EngineModelType::Plane;
-		if (handle == config::default_Triangle_MeshBufferHandle_) return EngineModelType::Triangle;
-		if (handle == config::default_Cube_MeshBufferHandle_)     return EngineModelType::Cube;
-		if (handle == config::default_Sphere_MeshBufferHandle_)   return EngineModelType::Sphere;
-		if (handle == config::default_Ring_MeshBufferHandle_)     return EngineModelType::Ring;
-		if (handle == config::default_Cylinder_MeshBufferHandle_) return EngineModelType::Cylinder;
-		return EngineModelType::None;
-	}
-
 	bool ReadJsonFile(const std::string& path, nlohmann::json& out) {
 		std::ifstream in(path);
 		if (!in.is_open()) return false;
@@ -60,19 +49,6 @@ namespace {
 	std::string ResolveLoadPath(const std::string& raw, const std::string& baseDir) {
 		if (raw.empty()) return raw;
 		return FileManager::ToRelativePath(FileManager::ResolveFrom(raw, baseDir));
-	}
-
-	/// 内蔵モデルの種類 → ハンドル
-	int EngineModelHandle(EngineModelType type) {
-		switch (type) {
-		case EngineModelType::Plane:    return config::default_Plane_MeshBufferHandle_;
-		case EngineModelType::Triangle: return config::default_Triangle_MeshBufferHandle_;
-		case EngineModelType::Cube:     return config::default_Cube_MeshBufferHandle_;
-		case EngineModelType::Sphere:   return config::default_Sphere_MeshBufferHandle_;
-		case EngineModelType::Ring:     return config::default_Ring_MeshBufferHandle_;
-		case EngineModelType::Cylinder: return config::default_Cylinder_MeshBufferHandle_;
-		default:                        return config::default_Plane_MeshBufferHandle_;
-		}
 	}
 }
 
@@ -570,9 +546,9 @@ int EffectAdapter::JsonToModel(const nlohmann::json& model, const std::string& b
 
 	if (type == "engine") {
 		const std::string engineName = model.value("engine", std::string());
-		for (const auto& [t, name] : EnumNameMap<EngineModelType>) {
+		if (auto t = FindEnumByName<EngineModelType>(engineName)) {
 			/// パーティクルはデフォルトの内蔵モデルだけ使う（params は今は見ない）
-			if (name == engineName) return EngineModelHandle(t);
+			return GetDefaultEngineModelHandle(*t);
 		}
 		AddLog(log, "Load Warning: unknown engine model \"" + engineName + "\" -> Plane");
 		return config::default_Plane_MeshBufferHandle_;

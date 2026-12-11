@@ -1,21 +1,8 @@
 #pragma once
-#include "Object/Object.h"
+#include "Object\Object.h"
 #include "kEngine.h"
 #include "Math\Geometry\Collision\crashDecision.h"
-
-/// 移動速度
-static inline const float kEnemyAcceleration = 1.0f;
-
-/// 回転速度
-static inline const float kEnemyTurnTime = 0.15f;
-
-/// 敵被ダメージエフェクト
-static inline const float kEnemyDamageEffectTime = 0.1f;
-
-/// アニメーション速度
-static inline const float kEnemyAnimationTime = 1.0f;
-static inline const float kEnemyAnimationSmallSize = 0.7f;
-static inline const float kEnemyAnimationBigSize = 1.0f;
+#include "GAME\Setting\GameConfig.h"
 
 class Enemy :public Object
 {
@@ -28,10 +15,18 @@ class Enemy :public Object
 	void SetPosition(const Vector3& position) { mainPosition.transform.translate = position; }
 	bool IsAlive() const { return isAlive_; }
 	void SetAlive(bool isAlive) { isAlive_ = isAlive; }
+	bool IsInvincible() const { return !invincibleTimer_.GetIsMax(); }
 
-	int GetHP() const { return hp_; }
-	void SetHP(int hp) { hp_ = hp; }
-	void GetDamage(int damage = 1);
+
+	/// ========== 落下 ========== ///
+	bool IsFalling() const { return isFalling_; }
+	void StartFall() { isFalling_ = true; velocityY_ = 0.0f; }
+	void Land() { isFalling_ = false; velocityY_ = 0.0f; }
+	Vector3 GetVelocity() const { return { 0.0f, velocityY_, 0.0f }; }
+
+	float GetState() const { return static_cast<float>(hp_); }
+	void SetHP(float hp) { hp_ = static_cast<int>(hp); }
+	void GetDamage(float damage = 1);
 	
 	void SetFaceRight(bool isFaceRight) { isFaceRight_ = isFaceRight; }
 	bool IsFaceRight() const { return isFaceRight_; }
@@ -41,10 +36,16 @@ class Enemy :public Object
 private:
 
 	/// ======== モデルハンドル ======== ///
+	int MH_Model_{};
+
 	int TH_White5x5_{};
 	int TH_Model_{};
 
 	int SH_Damage_{};
+
+	/// ========== 落下関連 ========== ///
+	bool isFalling_ = false;
+	float velocityY_ = 0.0f;
 
 	/// ========== 回転関連 ========== ///
 	/// ターンレート
@@ -54,9 +55,9 @@ private:
 
 	/// ========== 状態関連 ========== ///
 	Timer damageEffectTimer_;
+	Timer invincibleTimer_;
 
 	/// ===== アニメーション関連 ===== ///
-
 	Timer animationTimer_;
 	bool isTimeUp_ = true;
 

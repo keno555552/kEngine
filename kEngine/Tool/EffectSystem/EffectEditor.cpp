@@ -38,25 +38,6 @@ namespace {
 		return mat;
 	}
 
-	/// 内蔵モデル ↔ ハンドル（None などは -1）
-	int EngineModelHandle(EngineModelType type) {
-		switch (type) {
-		case EngineModelType::Plane:    return config::default_Plane_MeshBufferHandle_;
-		case EngineModelType::Triangle: return config::default_Triangle_MeshBufferHandle_;
-		case EngineModelType::Cube:     return config::default_Cube_MeshBufferHandle_;
-		case EngineModelType::Sphere:   return config::default_Sphere_MeshBufferHandle_;
-		case EngineModelType::Ring:     return config::default_Ring_MeshBufferHandle_;
-		case EngineModelType::Cylinder: return config::default_Cylinder_MeshBufferHandle_;
-		default:                        return -1;
-		}
-	}
-	EngineModelType FindEngineModelType(int handle) {
-		for (const auto& [t, name] : EnumNameMap<EngineModelType>) {
-			if (EngineModelHandle(t) == handle) return t;
-		}
-		return EngineModelType::None;     // = ファイルモデル
-	}
-
 	ObjectData MakeDefaultParticleObject() {
 		ObjectData obj;
 		obj.isBillboard_ = true;
@@ -1732,11 +1713,9 @@ bool EffectEditor::ImGuiModelShowing(ParticlePrototype& particle) {
 	}
 
 	if (ImGui::BeginPopup("EngineModelPopup")) {
-		for (const auto& [type, name] : EnumNameMap<EngineModelType>) {
-			const int handle = EngineModelHandle(type);
-			if (handle < 0) continue;              // None など
-			if (ImGui::Selectable(name.c_str(), type == engineType)) {
-				SetObjectModel(obj, handle, false);
+		for (const auto& [type, info] : EnumInfoMap<EngineModelType>) {
+			if (ImGui::Selectable(info.name.c_str(), type == engineType)) {
+				SetObjectModel(obj, *info.defaultHandle, false);
 				changed = true;
 			}
 		}

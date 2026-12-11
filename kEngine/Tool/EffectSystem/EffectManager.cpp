@@ -137,12 +137,20 @@ void EffectManager::UnloadEffect(int handle) {
 /// ======================================= 使う ======================================= ///
 
 void EffectManager::Play(int handle, const Vector3& position) {
+	Transform t{};
+	t.translate = position;
+	Play(handle, t);
+}
+
+void EffectManager::Play(int handle, const Transform& transform) {
 	if (!IsValid(handle)) {
 		Logger::Log("[kError] EffectManager::Play() invalid handle: " + std::to_string(handle));
 		return;
 	}
 	for (int id : effects_[handle].rootIds) {
-		particleManager_->SetEmitterPosition(id, position);
+		particleManager_->SetEmitterPosition(id, transform.translate);
+		particleManager_->SetEmitterRotation(id, transform.rotate);
+		particleManager_->SetEmitterScale(id, transform.scale);
 		particleManager_->ShootEmitter(id, 1);
 	}
 }

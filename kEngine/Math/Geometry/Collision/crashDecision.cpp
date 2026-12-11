@@ -1,6 +1,5 @@
 #include "crashDecision.h"
 
-
 ////////////////////////////////////////////////////////////////////Order//////////////////////////////////////////////////////////////////
 
 extern void DrawHitBox(float posX, float posY, float width, float height, unsigned int color) {
@@ -265,7 +264,7 @@ bool crashDecision(const AABB& a, const Sphere& sphere) {
 	return false;
 }
 
-bool crashDecision(const AABB& a, const Segment& segment) {
+bool crashDecision(const AABB& a, const Segment& segment, float* tOut, Vector3* normalOut) {
 	float tNearX, tFarX, tNearY, tFarY, tNearZ, tFarZ;
 
 	///まず距離が0どうかを判断
@@ -312,7 +311,17 @@ bool crashDecision(const AABB& a, const Segment& segment) {
 	if (tmax < 0 || tmin > 1) return false;
 
 	/// 判定基準は2_7 p.5参考
-	return tmin <= tmax;
+	if (tmin > tmax) return false;
+
+	/// 入った位置と面（一番遅く入った軸 = 実際に入った面。進む向きと逆向きが法線）
+	if (tOut) *tOut = tmin;
+	if (normalOut) {
+		*normalOut = { 0.0f, 0.0f, 0.0f };
+		if (tmin == tNearX)      normalOut->x = (segment.diff.x > 0.0f) ? -1.0f : 1.0f;
+		else if (tmin == tNearY) normalOut->y = (segment.diff.y > 0.0f) ? -1.0f : 1.0f;
+		else                     normalOut->z = (segment.diff.z > 0.0f) ? -1.0f : 1.0f;
+	}
+	return true;
 }
 
 bool crashDecision(const AABB& aabb, const Ray& ray) {
@@ -401,5 +410,56 @@ bool crashDecision(const Sphere& sphere, const Ray& ray, float* tOut) {
 
 }
 
+OBB MakeOBB(const Vector3& center, const Vector3& rotate, const Vector3& halfSize) {
+	/// 回転行列の各行 = 回したあとの X / Y / Z 軸（row vector なので行）
+	const Matrix4x4 r = MakeRotateMatrix4x4(rotate);
+	OBB obb{};
+	for (int i = 0; i < 3; ++i) {
+		obb.orientations[i] = { r.m[i][0], r.m[i][1], r.m[i][2] };
+	}
+	obb.center = center;
+	obb.size = halfSize;
+	return obb;
+}
+
+float ProjectHalfLength(const OBB& obb, const Vector3& L) {
+	return std::abs(Dot(obb.orientations[0], L)) * obb.size.x
+		+ std::abs(Dot(obb.orientations[1], L)) * obb.size.y
+		+ std::abs(Dot(obb.orientations[2], L)) * obb.size.z;
+}
+
+bool crashDecision(const OBB& a, const OBB& b) {
+	/// 候補の軸：A の 3 軸 ＋ B の 3 軸 ＋ 辺どうしの外積 9 本 = 15 本
+	Vector3 axes[15];
+	int n = 0;
+	for (int i = 0; i < 3; ++i) axes[n++] = a.orientations[i];
+	for (int i = 0; i < 3; ++i) axes[n++] = b.orientations[i];
+	for (int i = 0; i < 3; ++i) {
+		for (int j = 0; j < 3; ++j) {
+			axes[n++] = Cross(a.orientations[i], b.orientations[j]);
+		}
+	}
+
+	const Vector3 d = b.center - a.center;
+	for (int k = 0; k < n; ++k) {
+		const Vector3& L = axes[k];
+		if (Dot(L, L) < 1e-6f) continue;   // 平行な軸どうしの外積は 0 → 判定に使えない
+
+		/// 中心の距離 > 2 つの影の半分の合計 → この軸で離れている（＝当たっていない）
+		const float dist = std::abs(Dot(d, L));
+		if (dist > ProjectHalfLength(a, L) + ProjectHalfLength(b, L)) return false;
+	}
+	return true;   // どの軸でも離れていない → 当たっている
+}
+
+bool crashDecision(const AABB& aabb, const OBB& obb) {
+	OBB box{};
+	box.orientations[0] = { 1.0f, 0.0f, 0.0f };
+	box.orientations[1] = { 0.0f, 1.0f, 0.0f };
+	box.orientations[2] = { 0.0f, 0.0f, 1.0f };
+	box.center = (aabb.min + aabb.max) * 0.5f;
+	box.size = (aabb.max - aabb.min) * 0.5f;
+	return crashDecision(box, obb);
+}
 
 

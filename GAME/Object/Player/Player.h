@@ -11,55 +11,8 @@
 #include "GAME/Object/Backpack/Backpack.h"
 #include "Math/Kinematics/Gravity.h"
 #include "GAME/Setting/GameConfig.h"
-
-/// ================== プレイヤースディータス関連
-/// HP設定
-static inline const float kPlayerMaxHP = 3.0f;
-
-/// ================== 速度関連
-/// 移動速度
-static inline const float kAcceleration = 10.0f;
-/// 移動減衰
-static inline const float kAttenuation = 12.0f;
-/// 回転速度
-static inline const float kTimeTurn = 0.15f;
-/// 移動限界速度
-static inline const float kLimitRunSpeed = 3.0f;
-/// ジャンプ初速
-static inline const float kJumpAcceleration = 7.0f;
-/// 着地時の速度減衰率
-static inline const float kAttenuationLanding = 0.00000001f;
-
-/// ================== キャラクターの当たり判定サイズ
-static inline const float kPlayerWidth = 1.0f;
-static inline const float kPlayerHeight = 1.0f;
-static inline const float kPlayerHitScale = 0.9f;
-/// 被ダメージエフェクト
-static inline const float kPlayerDamageEffectTime = 1.0f;
-
-/// ================== CD
-/// 射撃間隔
-static inline const float kShootInterval = 1.0f / 2.0f;
-/// 掘削関連
-static inline const float kDigReach = 2.0f;       // 何マス先まで掘れるか
-static inline const float kDigInterval = 0.25f;   // 掘る間隔（秒）
-/// 近接攻撃判定ボックスサイズ
-static inline const float kNearAttackBoxWidth = 1.5f;
-static inline const float kNearAttackBoxHeight = 1.2f;
-/// 近接攻撃モーション時間
-static inline const float kNearAttackChangeTime = 0.2f;
-static inline const float kNearAttackEffectTime = 0.5f;
-
-/// ================== 死亡演出関連
-static inline const float kDeathKnockbackX = 3.0f;        // 後ろへの吹っ飛び
-static inline const float kDeathKnockbackY = 2.5f;        // 浮き上がり
-static inline const float kDeathFallTime = 0.45f;         // 倒れきるまで
-static inline const float kDeathFallPower = 3.0f;         // 大きいほど最後に一気に「バタン」
-static inline const float kDeathFallAngle = 1.5707963f;  // 後ろ倒れ（逆なら符号反転）
-static inline const float kDeathBounceTime = 0.2f;        // 着地の跳ね返り
-static inline const float kDeathBounceRatio = 0.15f;      // 跳ね返りで起き上がる割合
-static inline const float kDeathAttenuation = 6.0f;       // 着地後の滑り減衰
-
+#include "GAME/EffectController/EffectController.h"
+#include "Tool/StateCounter/StateCounter.h"
 
 class Bullet;
 class Sight;
@@ -87,20 +40,30 @@ public:
 	void StopJump() { input_.jump = false; }
 	void StopDown() { input_.down = false; }
 
+	/// 掘る関連
+	void StopSwingAt(size_t index, bool bounce = false);
+	void StopSwingDig() { swingDigDone_ = true; }
+	bool CanSwingDig() const { return !swingDigDone_; }
+
 	/// 手持ちもの使用
 	void RequestUse(const Vector3& aimPos) { input_.use = true; input_.aimPos = aimPos; }
 	void RequestUse() { RequestUse(GetAimPosition()); }
 
-	/// ダメージを受ける
+	void RequestDash() { input_.dash = true; }
+
+	/// HP操作
 	void GetDamage(float damage, const Vector3& attackerPos);
+	void GetHeal(float heal) { hp_.Heal(heal); }
 
 	/// ================ 当たり判定（CollisionManager） ================= ///
 	AABB& GetAABB();
+	/// 今フレームの振りの当たり判定（つるはし全体・補間済み）。振っていなければ空
+	const std::vector<OBB>& GetSwingHitBoxes() const { return swingHitBoxes_; }
 	void SetCollisionResult(const CollisionResult& result);
 
 	/// ======================= 位置・移動関連 ========================== ///
 	/// 位置・移動関連
-	Vector3 GetVelocity() { return velocity_; }
+	Vector3 GetVelocity() { return velocity_ + dashVelocity_; }
 	Vector3 GetPosition() { return mainPosition.transform.translate; }
 	void SetVelocity(const Vector3& velocity) { velocity_ = velocity; }
 	void SetPosition(const Vector3& position) { mainPosition.transform.translate = position; }
@@ -111,8 +74,15 @@ public:
 	/// 狙いところ
 	Vector3 GetAimPosition() const;
 	/// HP管理
-	int GetHP() const { return static_cast<int>(HP_); }
-	void SetHP(int hp) { HP_ = static_cast<float>(hp); }
+	int GetHP() const { return static_cast<int>(hp_.GetState()); }
+	void SetHP(int hp) { hp_.SetHP(static_cast<float>(hp)); }
+	const StateCounter& GetHPCounter() const { return hp_; }   // UI 用（比例・表示値）
+	/// Air管理
+	float GetAir() const { return air_.GetState(); }
+	void SetAir(float air) { air_.SetHP(static_cast<float>(air)); }
+	const StateCounter& GetAirCounter() const { return air_; }   // UI 用（比例・表示値）
+
+
 	/// 手持ちもの関連
 	BPItem& GetInventory() { return inventery_; }
 	/// 状態管理
@@ -126,6 +96,7 @@ public:
 
 	/// ========================= 未分類
 	void Shoot() { Shoot(GetAimPosition()); }
+	bool PopRecoil(Vector3& dir);
 	bool IsOnGround() { return onGround_; }
 	void SetOnGround(bool onGround) { onGround_ = onGround; }
 
@@ -167,6 +138,7 @@ private:
 		bool jump = false;
 		bool down = false;
 		bool use = false;
+		bool dash = false;
 		Vector3 aimPos{};
 	} input_;
 
@@ -208,11 +180,14 @@ private:
 	/// 照準
 	std::unique_ptr<Sight> sight_;
 
+	/// 弾丸のid
 	std::vector<Bullet*>* bulletList_ = nullptr;
 private:
 	/// ================== プレイヤースディータス ================== ///
 	/// HP
-	float HP_ = 3.0f;
+	StateCounter hp_;
+	/// Air
+	StateCounter air_;
 	/// Player状態
 	PlayerState playerState_ = PlayerState::kNormal;
 	/// バックパック
@@ -223,13 +198,20 @@ private:
 	bool hasDigRequest_ = false;
 	Vector3 digRequestPos_{};
 
+	/// ========== 振り
+	Timer swingTimer_;
+	float swingAimAngle_ = 0.0f;   // 振り始めた時の狙い方向（ラジアン）
+	float prevSwingAngle_ = 0.0f;
+	bool hasPrevSwingAngle_ = false;
+	float stuckSide_ = 1.0f;      // 止まった振りの向き（+1 右 / -1 左）
+	float stuckBounce_ = 0.0f;    // 弾かれて戻る角度（0 = 戻らない）
+
 	/// debug用
 	Timer checkTimer_;
 
-
 	/// ================== 移動関連の ================== ///
 	/// 移動速度
-	Vector3 velocity_ = {};
+	Vector3 velocity_{};
 	/// 方向/開始時の方向
 	LRDirection lrDirection_ = LRDirection::kRight;
 	/// 旋回開始時の角度
@@ -239,10 +221,27 @@ private:
 	/// 接地状態フラグ
 	bool onGround_ = true;
 
+	/// dash関連
+	Timer dashCD_;         // Dash のクールダウン
+	Vector3 dashVelocity_{};
+
+	/// ================== 当たり判定関連 ================== ///
+	/// プレイヤーの当たり判定
+	AABB hitBox_{};
+
+	/// 振りの当たり判定
+	std::vector<OBB> swingHitBoxes_;
+
+	/// つるはしの止まるどころ
+	std::vector<float> swingHitAngles_;   // swingHitBoxes_ と同じ番号の角度（止める時に使う）
+	bool swingDigDone_ = false;			  // この振りの掘りは終わった
+	bool isSwingStuck_ = false;           // ブロックに止められて固まっている
+	float stuckAngle_ = 0.0f;             // 固まっている角度
+	Timer stuckTimer_;
+
 private:
 	// 計算用
 	float totelDeltaTime_{};
-	AABB hitBox_{};
 	Timer damageEffectTimer_;
 	bool disableDamage_ = false;
 
@@ -251,6 +250,9 @@ private:
 private:
 	/// ================ 攻撃関連 ================ ///
 	Timer shootCD_;
+	/// 反動のイベント（Scene が取り出してカメラへ）
+	bool hasRecoil_ = false;
+	Vector3 recoilDir_{};
 
 	/// ========== 動作スウイッチ
 	bool isNearAttack_ = false;
@@ -267,7 +269,6 @@ private:
 	void CDUpdate();
 	void NearAttackUpdate();
 
-
 	/// 状態の更新
 	void StateUpdate();
 	/// 状態ことの更新
@@ -275,10 +276,10 @@ private:
 	void DamageUpdate();
 	void DeathUpdate();
 	void UseUpdate();
-
 	/// ============================== 動作の更新
 	/// 移動の更新
 	void MoveUpdata();
+	void DashUpdata();        // 入力・CD・気を見て、マウス方向に速度を足す
 
 	/// 下処理
 	void OnGroundChanger(const CollisionMapInfo& info);
@@ -287,6 +288,13 @@ private:
 	/// 掘り処理
 	void Dig(const Vector3& aimPos);
 	void Shoot(const Vector3& mousePos);
+	/// 攻撃処理
+	/// つるはし全体の OBB（origin = モデルの原点、angle = 振りの角度）	
+	OBB MakePickaxeOBB(const Vector3& origin, float angle) const;
+
+	/// 手持ちものの位置・振り
+	void StartSwing(const Vector3& aimPos);
+	void ToolUpdate();
 
 	/// 射撃処理
 	void StartDeath(const Vector3& attackerPos);
@@ -294,6 +302,10 @@ private:
 
 	void ApplyDamageRequest();
 	void DamageAndEffectPart();
+
+#ifdef USE_IMGUI
+	void ImGui();
+#endif
 };
 
 #pragma region TODO（アイデアメモ）

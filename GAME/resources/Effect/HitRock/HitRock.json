@@ -7,11 +7,11 @@
     "name": "HitRock",
     "particles": [
         {
-            "isRoot": true,
+            "isRoot": false,
             "path": "Particle/HitImpact.json"
         },
         {
-            "isRoot": true,
+            "isRoot": false,
             "path": "Particle/HitSpark.json"
         },
         {

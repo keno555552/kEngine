@@ -16,16 +16,16 @@ enum class LightModelType {
 };
 
 template <>
-inline const std::map<LightModelType, std::string> EnumNameMap <LightModelType> = {
-	{ LightModelType::NONE,						"NONE" },
-	{ LightModelType::Sprite2D,					"Sprite2D" },
-	{ LightModelType::Lambert,					"Lambert" },
-	{ LightModelType::HalfLambert,				"HalfLambert" },
-	{ LightModelType::PhongReflection,			"PhongReflection" },
-	{ LightModelType::BlinnPhongReflection,		"BlinnPhongReflection" },
-	{ LightModelType::FlameNeonGlow,			"FlameNeonGlow" },
-	{ LightModelType::DebugLine,				"DebugLine" },
-	{ LightModelType::Environment,				"Environment" }
+inline const std::map<LightModelType, EnumInfo<LightModelType>> EnumInfoMap<LightModelType> = {
+	{ LightModelType::NONE,			{ "NONE" } },
+	{ LightModelType::Sprite2D,		{ "Sprite2D" } },
+	{ LightModelType::Lambert,		{ "Lambert" } },
+	{ LightModelType::HalfLambert,	{ "HalfLambert" } },
+	{ LightModelType::PhongReflection,	{ "PhongReflection" } },
+	{ LightModelType::BlinnPhongReflection,	{ "BlinnPhongReflection" } },
+	{ LightModelType::FlameNeonGlow,	{ "FlameNeonGlow" } },
+	{ LightModelType::DebugLine,	{ "DebugLine" } },
+	{ LightModelType::Environment,	{ "Environment" } }
 };
 
 /// エンジン内部で使用する名前を取得する

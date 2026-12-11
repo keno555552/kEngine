@@ -63,7 +63,8 @@ void DrawEngine::Initialize(
 	/// DebugLine用のインスタンスバッファを作成して、DrawDataCollectorに渡す
 	debugLineResource_ = std::make_unique<InstanceBuffer<TransformationMatrix>>(directXDriver_);
 	TransformationMatrix* instanceListPtrDL = debugLineResource_->CreateInstanceBuffer(numInstanceDL);
-	drawDataCollector_->SetInstanceListDL(instanceListPtrDL);
+	debugLineInstanceCapacity_ = numInstanceDL;
+	drawDataCollector_->SetInstanceListDL(instanceListPtrDL, numInstanceDL);
 
 	debugLineResource_->GetResource()->SetName("DebugLineWVPBuffer");
 
@@ -364,23 +365,31 @@ bool DrawEngine::PSODecision(PSOKey& psoKey) {
 void DrawEngine::DrawDebugLine() {
 
 	auto& vertices = drawDataCollector_->GetDebugLineVertexBucket();
-	UINT lineCount = (UINT)vertices.size();
 
-	if (vertices.empty()) return;
+	if (vertices.empty()) {
+		/// しばらく使われていなければ頂点バッファを解放（前フレームの GPU 完了は待っているので安全）
+		if (debugLineVB_ && ++debugLineUnusedFrames_ > kDebugLineReleaseFrames) {
+			debugLineVB_.Reset();
+			debugLineVertexBufferSize_ = 0;
+		}
+		return;
+	}
+	debugLineUnusedFrames_ = 0;
+
+	/// ========== VertexBuffer（足りなければ作り直す → 先にやる） ==========
+	UpdateDebugLineVertexBuffer(vertices);
 
 	/// TileSRV
 	commandList_->SetGraphicsRootDescriptorTable(static_cast<UINT>(RootSlot::TransformMatricesList_SB), debugLineResource_->GetGPUDescriptorHandle());
 
 	/// ========== PSO ==========
 	PSOKey psoKey = CreateDebugLinePSOKey();
-
 	PSODecision(psoKey);
 
 	/// ========== Camera CBV (b1) ==========
 	SetCameraForGPU();
 
 	/// ========== VertexBuffer ==========
-	UpdateDebugLineVertexBuffer(vertices);
 	commandList_->IASetVertexBuffers(0, 1, &debugLineVBView_);
 
 	/// ========== Draw ==========
@@ -1330,20 +1339,21 @@ void DrawEngine::UpdateDebugLineVertexBuffer(const std::vector<DebugLineVertexGP
 
 	if (vertices.empty()) return;
 
-	size_t bufferSize = sizeof(DebugLineVertexGPU) * vertices.size();
+	const size_t bufferSize = sizeof(DebugLineVertexGPU) * vertices.size();
 
-	// 如果 buffer 不夠大 → 重建
+	/// 頂点バッファ：足りなければ作り直す（2 倍で確保 → 少し増えるたびに作り直さない）
 	if (!debugLineVB_ || debugLineVertexBufferSize_ < bufferSize) {
-		debugLineVertexBufferSize_ = bufferSize;
+		debugLineVertexBufferSize_ = std::max(bufferSize, debugLineVertexBufferSize_ * 2);
+		debugLineVB_ = CreateResource(directXDriver_->GetDevice(), debugLineVertexBufferSize_);
+	}
 
-		// 用你現有的 BasicResource 工具建立 Upload Buffer
-
-		TransformationMatrix* instanceListPtrDL = debugLineResource_->CreateInstanceBuffer((int)bufferSize);
-		drawDataCollector_->SetInstanceListDL(instanceListPtrDL);
-
-		IntializeInstanceTMBuffer(instanceListPtrDL, (size_t)bufferSize);
-
-		debugLineVB_ = CreateResource(directXDriver_->GetDevice(), (size_t)bufferSize);
+	/// インスタンスバッファ：線の「本数」が足りなければ作り直す（バイト数ではない）
+	const int lineCount = static_cast<int>(vertices.size() / 2);
+	if (lineCount > debugLineInstanceCapacity_) {
+		debugLineInstanceCapacity_ = std::max(lineCount, debugLineInstanceCapacity_ * 2);
+		TransformationMatrix* instanceListPtrDL = debugLineResource_->CreateInstanceBuffer(debugLineInstanceCapacity_);
+		drawDataCollector_->SetInstanceListDL(instanceListPtrDL, debugLineInstanceCapacity_);   // 容量も一緒に教える
+		IntializeInstanceTMBuffer(instanceListPtrDL, (size_t)debugLineInstanceCapacity_);
 	}
 
 	// Map + Copy

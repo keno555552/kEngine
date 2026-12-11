@@ -32,14 +32,14 @@ namespace ImGuiWidgets {
 	/// EnumInfo<E> が特殊化されている enum class なら何でも Combo にできる
 	template <typename E>
 	bool EnumCombo(const char* label, E& value) {
-		const auto& nameMap = EnumNameMap<E>;
+		const auto& infoMap = EnumInfoMap<E>;
 		const std::string preview = GetEnumName(value);
 
 		bool changed = false;
 		if (ImGui::BeginCombo(label, preview.c_str())) {
-			for (const auto& [item, name] : nameMap) {
+			for (const auto& [item, info] : infoMap) {
 				const bool selected = (item == value);
-				if (ImGui::Selectable(name.c_str(), selected)) {
+				if (ImGui::Selectable(info.name.c_str(), selected)) {
 					value = item;
 					changed = true;
 				}

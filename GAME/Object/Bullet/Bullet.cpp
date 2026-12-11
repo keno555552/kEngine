@@ -3,6 +3,7 @@
 #include "core/config.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include "ImguiManager.h"
 #include "GAME/EffectController/EffectController.h"
 
@@ -31,6 +32,8 @@ Bullet::Bullet(kEngine* system, const Vector3& position, const Vector3& directio
 	objectParts_[0].materialConfig->heightScale = 1.783f;
 	direction_ = Normalize(direction);
 
+	prevPosition_ = position;
+
 	// orient bullet in 2D: forward (+Y) rotates only around Z to face move direction
 	if (!(direction_.x == 0.0f && direction_.y == 0.0f)) {
 		float yaw = std::atan2(direction_.x, direction_.y); // zero when facing +Y
@@ -38,6 +41,7 @@ Bullet::Bullet(kEngine* system, const Vector3& position, const Vector3& directio
 		mainPosition.transform.rotate.x = 0.0f;
 		mainPosition.transform.rotate.y = 0.0f;
 	}
+
 }
 
 Bullet::~Bullet() {
@@ -45,10 +49,22 @@ Bullet::~Bullet() {
 
 void Bullet::Update(Camera* camera) {
 	float dt = system_->GetDeltaTime();
+	prevPosition_ = mainPosition.transform.translate;
 	mainPosition.transform.translate += direction_ * speed_ * dt;
 }
 
-void Bullet::HitRockEffect() {
-	/// 当たった位置で発射（起点＝HitImpact、そこから Link で火花と碎石）
-	EffectController::Play(GameFx::HitRock, mainPosition.transform.translate);
+void Bullet::HitRockEffect(const Vector3& hitPos, const Vector3& normal) {
+	/// 跳弾：面に沿った成分はそのまま（前へ）、面に垂直な成分は少しだけ外へ返す
+	const float dn = Dot(direction_, normal);                 // 面に向かう量（打ち込んでいれば負）
+	const Vector3 along = direction_ - normal * dn;           // 面に沿った成分
+	const Vector3 out = normal * (-dn * GameConfig::kRicochetBounce);
+	const Vector3 dir = along + out;
+
+	/// HitRock は +Y に飛ぶように作ってある → +Y を dir に向ける（線の回転は反時計回り）
+	const float angle = std::atan2(dir.y, dir.x);
+
+	Transform t{};
+	t.translate = hitPos;
+	t.rotate = { 0.0f, 0.0f, angle - std::numbers::pi_v<float> *0.5f };
+	EffectController::Play(GameFx::HitRock, t);
 }

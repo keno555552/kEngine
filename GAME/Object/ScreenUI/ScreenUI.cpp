@@ -12,7 +12,7 @@ ScreenUI::ScreenUI(kEngine* kEngine) : system_(kEngine) {
 
 	TH_InHandIcon_.assign((int)BPItemID::kCount, -1);
 	TH_InHandIcon_[(int)BPItemID::Pickaxe] = system_->LoadTexture("GAME/resources/texture/UI/pickaxe_ui.png");
-	TH_InHandIcon_[(int)BPItemID::Gun] = system_->LoadTexture("GAME/resources/texture/UI/handgun_ui.png");
+	TH_InHandIcon_[(int)BPItemID::HandGun] = system_->LoadTexture("GAME/resources/texture/UI/handgun_ui.png");
 
 	/// ============== 実体 ============== ///
 	inHandSelecter_ = std::make_unique<SimpleSprite>();
@@ -38,6 +38,9 @@ ScreenUI::ScreenUI(kEngine* kEngine) : system_(kEngine) {
 	}
 
 	swapTimer_.InitM(swapTime_, system_->GetTimeManager());   // 最初は止まっている
+
+	/// ============== 液体ゲージ ============== ///
+	InitWaterTube();
 }
 
 void ScreenUI::Initialize() {
@@ -48,6 +51,7 @@ void ScreenUI::Initialize() {
 void ScreenUI::Finalize() {
 	player_ = nullptr;
 	inHandSelecter_.reset();
+	waterTube_.reset();
 	icons_.clear();
 }
 
@@ -62,7 +66,9 @@ std::vector<BPItemID> ScreenUI::GetOwnedEquips() const {
 }
 
 /// ============================== 更新 ============================== ///
-void ScreenUI::Update() {
+void ScreenUI::Update(Camera* camera) {
+	UpdateWaterTube(camera);
+
 	if (!player_) return;
 	const BPItem& bp = player_->GetInventory();
 
@@ -125,6 +131,91 @@ void ScreenUI::Draw() {
 	for (auto& [id, icon] : icons_) {
 		if (iconVisible_[id]) icon->Draw();
 	}
+	waterTube_->Draw();
+#ifdef USE_IMGUI
+	ImGuiPart();
+#endif
+}
+
+void ScreenUI::InitWaterTube() {
+	MH_waterTube_ = system_->SetModelObj("GAME/resources/Object/waterTube/waterTube.gltf");
+
+	waterColorChangeTimer_.InitM(kWaterColorChangeTime, system_->GetTimeManager());
+
+	/// 液体テスト（エンジン内蔵の球）
+	waterTube_ = std::make_unique<Object>();
+	waterTube_->IntObject(system_);
+	waterTube_->CreateModelData(MH_waterTube_);
+
+	for (int i = 0; i <= 7; i++) {
+		auto& m = *waterTube_->objectParts_[i].materialConfig;
+		m.enableLighting = true;
+		m.reflectiveStrength = 0.4f;
+		if (i < 2) {
+			m.textureHandle = MH_waterTube_;;
+			m.textureColor = { 1.0f,1.0f,1.0f,0.3f };
+		}
+		if (i > 5) {
+			m.MakePSOLiquid();
+			m.intensity = 0.0f;
+			m.textureHandle = MH_waterTube_;;
+			m.heightScale = 0.0f;
+			m.textureColor3 = { 0.0f, 0.0f, 0.0f, 1.0f };
+		}
+	}
+	waterTube_->objectParts_[6].materialConfig->textureColor = kHPWaterColor;
+	waterTube_->objectParts_[6].materialConfig->textureColor2 = kHPWaterColor2;
+	waterTube_->objectParts_[6].materialConfig->textureColor3 = { 1.0f, 0.45f, 0.45f, -2.8f };
+	waterTube_->objectParts_[7].materialConfig->textureColor = kMPWaterColor;
+	waterTube_->objectParts_[7].materialConfig->textureColor2 = kMPWaterColor2;
+	waterTube_->objectParts_[7].materialConfig->textureColor3 = { 0.10f, 1.0f, 0.45f, -2.8f };
+}
+
+void ScreenUI::UpdateWaterTube(Camera* camera) {
+
+	if (!player_)return;
+	/// カメラの前の決まった位置に置く（カメラの向きに合わせてずれを回す）
+	if (camera) {
+		const Transform cam = camera->GetTransform();
+		auto& tr = waterTube_->mainPosition.transform;
+		tr.translate = cam.translate + TransformDirection(tubeOffset_, camera->GetWorldMatrix());
+		tr.rotate = cam.rotate;
+		tr.scale = { tubeScale_, tubeScale_, tubeScale_ };
+	}
+
+	/// HP → 赤い液体（表示用の値なので、ダメージを受けるとゆっくり下がる）
+	if (player_) {
+		waterLevel_[0] = player_->GetHPCounter().GetDisplayRatio();
+		waterLevel_[1] = player_->GetAirCounter().GetDisplayRatio();
+	}
+
+	float playerHP = player_->GetHP();
+	float playerMaxHP = player_->GetHPCounter().GetMaxState();
+	float playerLowHP = GameConfig::kPlayerLowHP * playerMaxHP;
+
+	/// 水量と傾き（位置・拡大はシェーダー側で取る）
+	for (int k = 0; k < 2; k++) {
+		auto& m = waterTube_->objectParts_[ 6 + k ].materialConfig;
+		m->heightScale = waterLevel_[k];
+		m->textureColor3 = { waterTilt_[k].x, waterTilt_[k].y, kWaterTop, kWaterBottom };
+
+		/// HPが一定量以下になると色が変わる
+		if(k == 0){
+			if (playerHP < playerLowHP) {
+				if (waterColorChangeTimer_.GetIsMax()) waterColorChangingIsUp_ = false;
+				if (waterColorChangeTimer_.GetIsZero()) waterColorChangingIsUp_ = true;
+				if (waterColorChangingIsUp_) { waterColorChangeTimer_.ToMix(); }
+				else					     { waterColorChangeTimer_.ToZero(); }
+				
+				const float t = waterColorChangeTimer_.linearity();
+				m->textureColor =  Lerp(kLHPWaterColor1, kLHPWaterColor2, t);
+				m->textureColor2 = Lerp(kLHPWaterColor1_2, kLHPWaterColor2_2, t);
+			} else {
+				m->textureColor = kHPWaterColor;
+				m->textureColor2 = kHPWaterColor2;
+			}
+		}
+	}
 }
 
 
@@ -157,6 +248,31 @@ void ScreenUI::ImGuiPart() {
 	ImGui::Separator();
 	ImGui::Text("Center { %.1ff, %.1ff }  Pivot { %.1ff, %.1ff }", center_.x, center_.y, pivot_.x, pivot_.y);
 	ImGui::Text("SwapAngle %.2ff  Spin %.2ff  SwapTime %.2ff", swapAngle_, spin_, swapTime_);
+
+	ImGui::SeparatorText("Water Tube");
+	ImGui::DragFloat3("Tube Offset", &tubeOffset_.x, 0.05f);
+	ImGui::DragFloat("Tube Scale", &tubeScale_, 0.01f, 0.01f, 2.0f);
+	ImGui::SliderFloat("Level HP", &waterLevel_[0], 0.0f, 1.0f);
+	ImGui::SliderFloat("Level Air", &waterLevel_[1], 0.0f, 1.0f);
+	ImGui::SliderFloat2("Tilt HP", &waterTilt_[0].x, -1.0f, 1.0f);
+	ImGui::SliderFloat2("Tilt Air", &waterTilt_[1].x, -1.0f, 1.0f);
+	ImGui::Text("Offset { %.2ff, %.2ff, %.2ff }  Scale %.2ff", tubeOffset_.x, tubeOffset_.y, tubeOffset_.z, tubeScale_);
+	if (player_) {
+		if (ImGui::Button("Damage 1")) {
+			player_->GetDamage(1.0f, player_->mainPosition.transform.translate);
+		}
+		if (ImGui::Button("Heal 1")) {
+			player_->GetHeal(1.0f);
+		}
+		ImGui::Text("HP %.1f / %.1f", player_->GetHPCounter().GetState(), player_->GetHPCounter().GetMaxState());
+	}
+	ImGui::ColorEdit3("HP Color", &waterTube_->objectParts_[6].materialConfig->textureColor.x);
+	ImGui::ColorEdit3("HP Color2", &waterTube_->objectParts_[6].materialConfig->textureColor2.x);
+	ImGui::ColorEdit3("Air Color", &waterTube_->objectParts_[7].materialConfig->textureColor.x);
+	ImGui::ColorEdit3("Air Color2", &waterTube_->objectParts_[7].materialConfig->textureColor2.x);
+	float playerMaxHP = player_->GetHPCounter().GetMaxState();
+	float playerLowHP = GameConfig::kPlayerLowHP * playerMaxHP;
+	ImGui::Text("Player Max HP: %.1f, Low HP: %.1f", playerMaxHP, playerLowHP);
 
 	ImGui::End();
 }

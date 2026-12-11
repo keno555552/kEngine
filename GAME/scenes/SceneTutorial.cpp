@@ -31,11 +31,9 @@ SceneTutorial::SceneTutorial(kEngine* system) {
 	/// =========== リソースロード ============///
 
 	MH_skydome_ = system_->SetModelObj("kEngine/EngineAssets/TemplateResource/object/skydome/skydome.obj");
-	MH_player_ = system_->SetModelObj("GAME/resources/Object/player/player.obj");
 	MH_underGround_ = system_->SetModelObj("GAME/resources/Object/underground_BG/underground_BG.obj");
 	MH_bullet_ = system_->SetModelObj("GAME/resources/Object/bullet/bullet.obj");
 	MH_object_ = system_->SetModelObj("GAME/resources/Object/pickaxe/pickaxe.obj");
-	MH_enemy_ = system_->SetModelObj("GAME/resources/Object/enemy/enemy.obj");
 	MH_backPoint_ = system_->SetModelObj("GAME/resources/Object/backSign/backSign.obj");
 	MH_driller_ = system_->SetModelObj("GAME/resources/Object/driller/driller.gltf");
 
@@ -48,9 +46,6 @@ SceneTutorial::SceneTutorial(kEngine* system) {
 	TH_rock_ = system_->LoadTexture("kEngine/EngineAssets/texture/block/stone.png");
 
 	TH_buleSkySkydome_ = system_->LoadTexture("kEngine/EngineAssets/texture/sky/bluesky.png");
-
-	TH_hpUI_ = system_->LoadTexture("kEngine/EngineAssets/texture/Armer_1.png");
-	TH_hpUI_empty_ = system_->LoadTexture("kEngine/EngineAssets/texture/Armer_0.png");
 
 	SH_BGM_ = system_->SoundLoadSE("GAME/resources/sound/BGM/Stage.wav");
 	SH_killEnemy_ = system_->SoundLoadSE("GAME/resources/sound/SE/killEnemy.wav");
@@ -83,15 +78,6 @@ SceneTutorial::SceneTutorial(kEngine* system) {
 	/// SignBoardの生成
 	signBoard_ = std::make_unique<SignBoard>(system_);
 
-	for (int i = 0; i < 3; i++) {
-		hpUI_[i] = new SimpleSprite;
-		hpUI_[i]->IntObject(system);
-		hpUI_[i]->CreateDefaultData();
-		hpUI_[i]->mainPosition.transform.translate = { 40.0f + i * 80.0f + 40.0f, 60.0f, 0.0f };
-		hpUI_[i]->objectParts_[0].materialConfig->textureHandle = TH_hpUI_;
-		hpUI_[i]->Update(nullptr);
-	}
-
 	backSign_ = new Object;
 	backSign_->IntObject(system_);
 	backSign_->CreateModelData(MH_backPoint_);
@@ -100,6 +86,7 @@ SceneTutorial::SceneTutorial(kEngine* system) {
 
 	/// マップチップの生成
 	mapChipManager_ = std::make_unique<MapChipManager>(system_);
+	stageSpawner_ = std::make_unique<StageSpawner>(system_, mapChipManager_.get());
 	MH_map_ = mapChipManager_->LoadLayer("GAME/resources/Stage/1YearGame/Maps/tutorial.csv");
 	assert(MH_map_ >= 0 && "tutorial が読めない（csv か MapData）");
 
@@ -174,9 +161,10 @@ void SceneTutorial::Update() {
 	underGround_BG_->Update(usingCamera_.lock().get());
 
 	/// playerキー入力
-	if (system_->GetIsPush(DIK_A)) player_->MoveLeft();
-	if (system_->GetIsPush(DIK_D)) player_->MoveRight();
-	if (system_->GetIsPush(DIK_W)) player_->MoveJump();
+	if (system_->GetIsPush(DIK_A)) player_->MoveLeft();				// 左移動
+	if (system_->GetIsPush(DIK_D)) player_->MoveRight();			// 右移動
+	if (system_->GetIsPush(DIK_W)) player_->MoveJump();				// ジャンプ
+	if (system_->GetTriggerOn(DIK_SPACE)) player_->RequestDash();	// Dash
 	/// 左クリック：手に持っている物で行動
 	if (system_->GetMouseIsPush(0)) {
 		player_->RequestUse();
@@ -190,13 +178,22 @@ void SceneTutorial::Update() {
 	player_->Update(usingCamera_.lock().get());
 
 	/// UI更新
-	screenUI_->Update();
+	screenUI_->Update(usingCamera_.lock().get());
 
-	/// 掘る（マップを持っているのは Scene）
-	Vector3 digPos;
-	if (player_->ConsumeDigRequest(digPos)) {
-		mapChipManager_->Break(digPos);
-	}
+	///// 掘る（マップを持っているのは Scene）
+	//Vector3 digPos;
+	//if (player_->ConsumeDigRequest(digPos)) {
+	//	const auto center = mapChipManager_->GetBlockCenterAt(digPos);   // Hit の前に（壊れたら取れない）
+	//	if (mapChipManager_->Hit(digPos, GameConfig::kDigPower) == BlockHitResult::Damaged && center) {
+	//		Vector3 dir = digPos - *center;   // 中心 → 当たった所 = 外向き
+	//		dir.z = 0.0f;
+	//		Transform t{};
+	//		t.translate = digPos;
+	//		t.rotate = { 0.0f, 0.0f, std::atan2(dir.y, dir.x) - std::numbers::pi_v<float> * 0.5f };
+	//
+	//		EffectController::Play(GameFx::HitRock, t);
+	//	}
+	//}
 
 	/// Enemy更新
 	if (!enemyList_.empty()) {
@@ -234,12 +231,12 @@ void SceneTutorial::Update() {
 		signBoard_->Update();
 	}
 
+	/// BackPoint更新
+	if (backPoint_) backPoint_->Update(usingCamera_.lock().get());
+
 	/// Driller更新
 	if (driller_) {
-		/// 近づいたら呼ぶ
-		if (driller_->GetIsPlayerNear() && !driller_->IsCalled()) {
-			driller_->Call();
-		}
+		/// 落下中かどうかを記録しておく
 		const bool wasFalling = driller_->IsFalling();
 		driller_->Update(usingCamera_.lock().get());
 
@@ -264,12 +261,6 @@ void SceneTutorial::Update() {
 		}
 	}
 
-	/// 【テスト】空中でエフェクト
-	if (system_->GetTriggerOn(DIK_P)) {
-		static int testFx = system_->GetEffectManager()->LoadEffect("./GAME/resources/Effect/HitRock/HitRock.json");
-		system_->GetEffectManager()->Play(testFx, player_->GetPosition() + Vector3{ 1.5f, 1.0f, 0.0f });
-	}
-
 	/// 帰還（Driller に乗る）
 	if (driller_ && driller_->CanBoard()) {
 		backSign_->mainPosition.transform.translate =
@@ -284,15 +275,10 @@ void SceneTutorial::Update() {
 	}
 
 	/// HP関連更新
-	{
-		int hp = player_->GetHP();
-		if (hp == 2) hpUI_[2]->objectParts_[0].materialConfig->textureHandle = TH_hpUI_empty_;
-		if (hp == 1) hpUI_[1]->objectParts_[0].materialConfig->textureHandle = TH_hpUI_empty_;
-		if (hp <= 0) {
-			hpUI_[0]->objectParts_[0].materialConfig->textureHandle = TH_hpUI_empty_;
-			if (phase_ == ScenePhase::PROGRESS) {  
-				phase_ = ScenePhase::TRANSITION;     
-			}
+	int hp = player_->GetHP();
+	if (hp <= 0) {
+		if (phase_ == ScenePhase::PROGRESS) {
+			phase_ = ScenePhase::TRANSITION;
 		}
 	}
 
@@ -308,18 +294,14 @@ void SceneTutorial::Update() {
 	/// 破壊されてブロックがある限りエフェクトを呼び出す
 	for (auto& block : mapChipManager_->ConsumeBrokenPositions()) {
 		auto& fx = block.unitName;
-		if		( fx == "kRock" )	EffectController::Play(GameFx::BreakRock, block.position);
-		else if ( fx == "kDirt" )	EffectController::Play(GameFx::BreakDirt, block.position);
+		if (fx == "kRock")	EffectController::Play(GameFx::BreakRock, block.position);
+		else if (fx == "kDirt")	EffectController::Play(GameFx::BreakDirt, block.position);
 	}
 
 	if (system_->GetTriggerOn(DIK_0)) {
 		if (useDebugCamera)useDebugCamera = false;
 		else useDebugCamera = true;
 	}
-
-	//if (system_->GetTriggerOn(DIK_SPACE)) {
-	//	ChangeNextStage(SceneNum::S_Result);
-	//}
 }
 
 
@@ -349,6 +331,13 @@ void SceneTutorial::Draw() {
 	/// signBoard描画
 	signBoard_->Draw();
 
+	/// BackPoint描画
+	if (backPoint_) {
+		if (!driller_ || !driller_->IsLanded()) {
+			backPoint_->Draw();
+		}
+	}
+
 	/// driller描画
 	if (driller_) driller_->Draw();
 
@@ -361,10 +350,6 @@ void SceneTutorial::Draw() {
 	/// 帰還の看板
 	if (driller_ && driller_->CanBoard()) backSign_->Draw();
 
-	for (int i = 0; i < 3; i++) {
-		hpUI_[i]->Draw();
-	}
-	
 	screenUI_->Draw();
 
 #ifdef USE_IMGUI
@@ -461,7 +446,19 @@ void SceneTutorial::CameraPart() {
 		if (system_->GetIsPush(DIK_D)) moveDir += 1.0f;
 		if (system_->GetIsPush(DIK_A)) moveDir -= 1.0f;
 
-		if (auto gc = gameCamera_.lock()) gc->UpdateFollow(player_->GetPosition(), moveDir);
+		if (auto gc = gameCamera_.lock()) {
+			/// 撃った反動
+			Vector3 recoilDir{};
+			if (player_->PopRecoil(recoilDir)) gc->Kick(recoilDir, GameConfig::kRecoilCameraPower);
+			gc->UpdateFollow(player_->GetPosition(), moveDir);
+			/// Driller が地面に当たった揺れ（プレイヤーに近いほど強い）
+			if (driller_ && driller_->PopImpact()) {
+				const Vector3 d = driller_->GetPosition() - player_->GetPosition();
+				const float dist = std::sqrt(d.x * d.x + d.y * d.y);
+				const float t = std::clamp(1.0f - dist / GameConfig::kDrillerShakeRange, 0.0f, 1.0f);
+				if (t > 0.0f) gc->Shake(GameConfig::kDrillerShakePower * t, GameConfig::kDrillerShakeTime);
+			}
+		}
 		usingCamera_ = gameCamera_;
 	}
 	system_->SetCamera(usingCamera_);
@@ -469,114 +466,119 @@ void SceneTutorial::CameraPart() {
 
 #ifdef USE_IMGUI
 void SceneTutorial::ImGuiPart() {
-	ImGui::Begin("DebugCamera");
-	ImGui::Checkbox("isUse", &useDebugCamera);
-	ImGui::End();
-
-	{
-		int hp = player_->GetHP();
-		ImGui::Begin("PlayerPos");
-		ImGui::SliderFloat3("Pos", &player_->mainPosition.transform.translate.x, -1.0f, 1.0f);
-		ImGui::SliderFloat3("Rotate", &player_->mainPosition.transform.rotate.x, -1.0f, 1.0f);
-		// ImGui::SliderFloat3("TargeterRotate", &player_->GetAimPosition, 0.0f, 5.0f);
-		ImGui::Text("Player HP = %d", hp);
-		ImGui::SliderFloat("Player ReflectiveStrength", &player_->objectParts_[0].materialConfig->reflectiveStrength, 0.0f, 50.0f);
-		ImGui::End();
-	}
-
-	{
-		ImGui::Begin("MaterialConfig");
-		ImGui::SliderFloat3("uvScale", &underGround_BG_->objectParts_[0].materialConfig->uvScale.x, -50.0f, 50.0f);
-		ImGui::ColorEdit4("textureColor", &backSign_->objectParts_[0].materialConfig->textureColor.x);
-		ImGui::End();
-	}
-
-	{
-		{
-
-			ImGui::Begin("RenderCommand");
-			ImGui::Text("ColorGuard");
-
-			ImGui::Combo("Guard Type", &currentGuardType, "noiseCommand_\0ColorGradingCommand_\0BlurCommand_\0VignetteCommand_\0");
-
-			RenderCommand* renderCommand = nullptr;
-			switch (currentGuardType) {
-			case 0:
-				renderCommand = noiseCommand_;
-				break;
-			case 1:
-				renderCommand = colorGradingCommand_;
-				break;
-			case 2:
-				renderCommand = blurCommand_;
-				break;
-			case 3:
-				renderCommand = vignetteCommand_;
-				break;
-			}
-
-
-			ImGui::SliderFloat3("Guard Color", &renderCommand->guardColor.x, 0, 1);
-			ImGui::SliderFloat("Guard Amount", &renderCommand->guardAmount, 0, 1);
-			ImGui::Text("Vignette");
-			ImGui::SliderFloat2("Vignette Center", &renderCommand->vignetteCenter.x, 0, 1);
-			ImGui::SliderFloat("Vignette Radius", &renderCommand->vignetteRadius, 0, 1);
-			ImGui::SliderFloat("Vignette Softness", &renderCommand->vignetteSoftness, 0, 1);
-			ImGui::SliderFloat("Vignette Intensity", &renderCommand->vignetteIntensity, 0, 100);
-			ImGui::ColorEdit4("Vignette Color", &renderCommand->vignetteColor.x);
-			ImGui::Text("Blur");
-			// BlurType 対応する文字列の配列
-			static const char* blurType[] = {
-			"Box",
-			"Custom"
-			};
-			// 今の BlendModeTypeをとる
-			int currentBlurType = static_cast<int>(renderCommand->blurType);
-			// 選択肢
-			if (ImGui::Combo("BlurType", &currentBlurType, blurType, IM_ARRAYSIZE(blurType))) {
-				renderCommand->blurType = static_cast<KernelType>(currentBlurType);
-			}
-			ImGui::SliderInt("Kernel Size", &renderCommand->blurKernelSize, 1, 7);
-			ImGui::Text("Outline");
-			ImGui::SliderFloat("Outline Depth Threshold", &renderCommand->outlineDepthThreshold, 0.01f, 0.1f);
-			ImGui::ColorEdit4("Outline Color", &renderCommand->outlineColor.x);
-			ImGui::SliderFloat("Radial CenterX", &renderCommand->blurRadialCenter.x, 0.0f, 1280.0f);
-			ImGui::SliderFloat("Radial CenterY", &renderCommand->blurRadialCenter.y, 0.0f, 720.0f);
-			ImGui::SliderInt("Radial Sample Size", &renderCommand->blurRadialSampleSize, 1, 64);
-			ImGui::SliderFloat("Radial Strength", &renderCommand->blurRadialStrength, 0.0f, 1.0f);
-			ImGui::SliderFloat("Dissolve Threshold", &renderCommand->dissolveThreshold, 0.0f, 1.0f);
-			ImGui::SliderFloat("Dissolve Edge Width", &renderCommand->dissolveEdgeWidth, 0.0f, 1.0f);
-			ImGui::ColorEdit3("Dissolve Edge Color", &renderCommand->dissolveEdgeColor.x);
-			ImGui::Combo("Random Noise Type", reinterpret_cast<int*>(&renderCommand->randomNoiseType), "None\0WhiteNoise\0");
-			ImGui::SliderFloat("Random Noise Amount", &renderCommand->randomNoiseAmount, 0.0f, 1.0f);
-			ImGui::SliderFloat("Random Noise Time", &renderCommand->randomNoiseTime, 0.0f, 100.0f);
-
-
-			ImGui::End();
-			ImGui::Begin("Effect");
-			ImGui::Text("Particle num: %d", system_->GetEffectManager()->GetParticleManager()->GetAllParticleCount());
-			ImGui::End();
-
-			ImGui::Begin("Circle");
-			ImGui::SliderFloat2("Circle Center", &circleCommand_->vignetteCenter.x, 0, 1);
-			ImGui::SliderFloat("Circle Radius", &circleCommand_->vignetteRadius, 0, 1);
-			ImGui::SliderFloat("Circle Softness", &circleCommand_->vignetteSoftness, 0, 1);
-			ImGui::SliderFloat("Circle Intensity", &circleCommand_->vignetteIntensity, 0, 100);
-			ImGui::ColorEdit4("Circle Color", &circleCommand_->vignetteColor.x);
-			ImGui::End();
-		}
-	}
-	if (auto gc = gameCamera_.lock()) gc->ImGuiPart();
+	//ImGui::Begin("DebugCamera");
+	//ImGui::Checkbox("isUse", &useDebugCamera);
+	//ImGui::End();
+	//
+	//{
+	//	int hp = player_->GetHP();
+	//	ImGui::Begin("PlayerPos");
+	//	ImGui::SliderFloat3("Pos", &player_->mainPosition.transform.translate.x, -1.0f, 1.0f);
+	//	ImGui::SliderFloat3("Rotate", &player_->mainPosition.transform.rotate.x, -1.0f, 1.0f);
+	//	// ImGui::SliderFloat3("TargeterRotate", &player_->GetAimPosition, 0.0f, 5.0f);
+	//	ImGui::Text("Player HP = %d", hp);
+	//	ImGui::SliderFloat("Player ReflectiveStrength", &player_->objectParts_[0].materialConfig->reflectiveStrength, 0.0f, 50.0f);
+	//	ImGui::End();
+	//}
+	//
+	//{
+	//	ImGui::Begin("MaterialConfig");
+	//	ImGui::SliderFloat3("uvScale", &underGround_BG_->objectParts_[0].materialConfig->uvScale.x, -50.0f, 50.0f);
+	//	ImGui::ColorEdit4("textureColor", &backSign_->objectParts_[0].materialConfig->textureColor.x);
+	//	ImGui::End();
+	//}
+	//
+	//{
+	//	{
+	//
+	//		ImGui::Begin("RenderCommand");
+	//		ImGui::Text("ColorGuard");
+	//
+	//		ImGui::Combo("Guard Type", &currentGuardType, "noiseCommand_\0ColorGradingCommand_\0BlurCommand_\0VignetteCommand_\0");
+	//
+	//		RenderCommand* renderCommand = nullptr;
+	//		switch (currentGuardType) {
+	//		case 0:
+	//			renderCommand = noiseCommand_;
+	//			break;
+	//		case 1:
+	//			renderCommand = colorGradingCommand_;
+	//			break;
+	//		case 2:
+	//			renderCommand = blurCommand_;
+	//			break;
+	//		case 3:
+	//			renderCommand = vignetteCommand_;
+	//			break;
+	//		}
+	//
+	//
+	//		ImGui::SliderFloat3("Guard Color", &renderCommand->guardColor.x, 0, 1);
+	//		ImGui::SliderFloat("Guard Amount", &renderCommand->guardAmount, 0, 1);
+	//		ImGui::Text("Vignette");
+	//		ImGui::SliderFloat2("Vignette Center", &renderCommand->vignetteCenter.x, 0, 1);
+	//		ImGui::SliderFloat("Vignette Radius", &renderCommand->vignetteRadius, 0, 1);
+	//		ImGui::SliderFloat("Vignette Softness", &renderCommand->vignetteSoftness, 0, 1);
+	//		ImGui::SliderFloat("Vignette Intensity", &renderCommand->vignetteIntensity, 0, 100);
+	//		ImGui::ColorEdit4("Vignette Color", &renderCommand->vignetteColor.x);
+	//		ImGui::Text("Blur");
+	//		// BlurType 対応する文字列の配列
+	//		static const char* blurType[] = {
+	//		"Box",
+	//		"Custom"
+	//		};
+	//		// 今の BlendModeTypeをとる
+	//		int currentBlurType = static_cast<int>(renderCommand->blurType);
+	//		// 選択肢
+	//		if (ImGui::Combo("BlurType", &currentBlurType, blurType, IM_ARRAYSIZE(blurType))) {
+	//			renderCommand->blurType = static_cast<KernelType>(currentBlurType);
+	//		}
+	//		ImGui::SliderInt("Kernel Size", &renderCommand->blurKernelSize, 1, 7);
+	//		ImGui::Text("Outline");
+	//		ImGui::SliderFloat("Outline Depth Threshold", &renderCommand->outlineDepthThreshold, 0.01f, 0.1f);
+	//		ImGui::ColorEdit4("Outline Color", &renderCommand->outlineColor.x);
+	//		ImGui::SliderFloat("Radial CenterX", &renderCommand->blurRadialCenter.x, 0.0f, 1280.0f);
+	//		ImGui::SliderFloat("Radial CenterY", &renderCommand->blurRadialCenter.y, 0.0f, 720.0f);
+	//		ImGui::SliderInt("Radial Sample Size", &renderCommand->blurRadialSampleSize, 1, 64);
+	//		ImGui::SliderFloat("Radial Strength", &renderCommand->blurRadialStrength, 0.0f, 1.0f);
+	//		ImGui::SliderFloat("Dissolve Threshold", &renderCommand->dissolveThreshold, 0.0f, 1.0f);
+	//		ImGui::SliderFloat("Dissolve Edge Width", &renderCommand->dissolveEdgeWidth, 0.0f, 1.0f);
+	//		ImGui::ColorEdit3("Dissolve Edge Color", &renderCommand->dissolveEdgeColor.x);
+	//		ImGui::Combo("Random Noise Type", reinterpret_cast<int*>(&renderCommand->randomNoiseType), "None\0WhiteNoise\0");
+	//		ImGui::SliderFloat("Random Noise Amount", &renderCommand->randomNoiseAmount, 0.0f, 1.0f);
+	//		ImGui::SliderFloat("Random Noise Time", &renderCommand->randomNoiseTime, 0.0f, 100.0f);
+	//
+	//
+	//		ImGui::End();
+	//		ImGui::Begin("Effect");
+	//		ImGui::Text("Particle num: %d", system_->GetEffectManager()->GetParticleManager()->GetAllParticleCount());
+	//		ImGui::End();
+	//
+	//		ImGui::Begin("Circle");
+	//		ImGui::SliderFloat2("Circle Center", &circleCommand_->vignetteCenter.x, 0, 1);
+	//		ImGui::SliderFloat("Circle Radius", &circleCommand_->vignetteRadius, 0, 1);
+	//		ImGui::SliderFloat("Circle Softness", &circleCommand_->vignetteSoftness, 0, 1);
+	//		ImGui::SliderFloat("Circle Intensity", &circleCommand_->vignetteIntensity, 0, 100);
+	//		ImGui::ColorEdit4("Circle Color", &circleCommand_->vignetteColor.x);
+	//		ImGui::End();
+	//	}
+	//}
+	//if (auto gc = gameCamera_.lock()) gc->ImGuiPart();
 }
 #endif
 
 void SceneTutorial::RegisterMapSpawner() {
-	/// 名前 → 保存先 ← 生成関数
-	mapChipManager_->ClearRegistry();
-	mapChipManager_->Register(playerName_,         &player_,    this, &SceneTutorial::CreatePlayer);
-	mapChipManager_->Register(enemyName_,          &enemyList_, this, &SceneTutorial::CreateEnemy);
-	mapChipManager_->Register(shipSpawnPointName_, &backPoint_, this, &SceneTutorial::CreateBackPoint);
-	mapChipManager_->Register(signName_,           &signList_,  this, &SceneTutorial::CreateSign);
+	/// 入れ物を渡す（何をどう作るかは StageSpawner）
+	StageContainers c;
+	c.player = &player_;
+	c.bullets = &bulletList_;
+	c.enemies = &enemyList_;
+	c.signs = &signList_;
+	c.backPoint = &backPoint_;
+	c.driller = driller_.get();
+	stageSpawner_->RegisterAll(c);
+
+	/// 登録に無い物（デバッグ用の記録）
 	mapChipManager_->SetDefault(this, &SceneTutorial::SpawnDefault);
 }
 
@@ -591,32 +593,6 @@ void SceneTutorial::StartTransition(SceneOutcome outcome) {
 }
 
 /// ============================== 生成関数 ============================== ///
-
-Player* SceneTutorial::CreatePlayer(const MapReader::SpawnInfo& s) {
-	Player* player = new Player(system_, s.position);
-	player->CreateModelData(MH_player_);
-	player->mainPosition.transform.scale = { 0.5f, 0.5f, 0.5f };
-	player->InputBulletList(&bulletList_);
-	player->objectParts_[0].materialConfig->reflectiveStrength = 1.3f;
-	return player;
-}
-
-Enemy* SceneTutorial::CreateEnemy(const MapReader::SpawnInfo& s) {
-	Enemy* enemy = new Enemy(system_, s.position);
-	enemy->CreateModelData(MH_enemy_);
-	enemy->mainPosition.transform.scale = { 0.5f,0.5f,0.5f };
-	enemy->objectParts_[0].transform.translate.y = -1.0f;
-	return enemy;
-}
-
-BackPoint* SceneTutorial::CreateBackPoint(const MapReader::SpawnInfo& s) {
-	if (driller_) driller_->SetSpawnPoint(s.position);
-	return nullptr;
-}
-
-Sign* SceneTutorial::CreateSign(const MapReader::SpawnInfo& s) {
-	return new Sign(system_, s.position);
-}
 
 /// 登録に無い物：直接タイルはブロック、それ以外は登録漏れとして記録
 void SceneTutorial::SpawnDefault(const MapReader::SpawnInfo& s) {

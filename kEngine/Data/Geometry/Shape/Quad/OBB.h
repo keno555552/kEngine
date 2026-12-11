@@ -3,7 +3,7 @@
 
 /// OBB
 struct OBB final {
-	Vector3 oriertations[3];
+	Vector3 orientations[3];
 	Vector3 center;
 	Vector3 size;
 };

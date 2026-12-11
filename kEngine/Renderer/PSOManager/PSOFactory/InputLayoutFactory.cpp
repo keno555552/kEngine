@@ -3,12 +3,13 @@
 
 InputLayoutFactory::InputLayoutFactory() {
 	
-	inputLayoutRegistry[RenderModelType::Sprite2D] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
-	inputLayoutRegistry[RenderModelType::Static] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
-	inputLayoutRegistry[RenderModelType::Skinned] = [this](PSOKey& key) { return MakeInputLayoutSkinning(); };
-	inputLayoutRegistry[RenderModelType::DebugLine] = [this](PSOKey& key) { return MakeInputLayoutDebugLine(); };
-	inputLayoutRegistry[RenderModelType::Environment] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
-	inputLayoutRegistry[RenderModelType::FlameNeonGlow] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
+	inputLayoutRegistry[RenderModelType::Sprite2D		] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
+	inputLayoutRegistry[RenderModelType::Static			] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
+	inputLayoutRegistry[RenderModelType::Skinned		] = [this](PSOKey& key) { return MakeInputLayoutSkinning(); };
+	inputLayoutRegistry[RenderModelType::DebugLine		] = [this](PSOKey& key) { return MakeInputLayoutDebugLine(); };
+	inputLayoutRegistry[RenderModelType::Environment	] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
+	inputLayoutRegistry[RenderModelType::FlameNeonGlow	] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
+	inputLayoutRegistry[RenderModelType::Liquid			] = [this](PSOKey& key) { return MakeInputLayoutStatic(); };
 	
 	/// PostProcess用の描画モデル
 	inputLayoutRegistry[RenderModelType::FullscreenQuad] = [this](PSOKey& key) { return MakeInputLayoutFullscreenQuad(); };

@@ -74,6 +74,7 @@ UITest::UITest(kEngine* system) {
 	skydomeModelHandle_ = system_->SetModelObj("./kEngine/EngineAssets/TemplateResource/object/skydome/skydome.obj");
 	smallStageHandel_ = system_->SetModelObj("./GAME/resources/Object/smallStage/smallStage.obj");
 	BGObjectHandle_ = system_->SetModelObj("./GAME/resources/Object/titleBG/titleBG.obj");
+	waterTubeHandle_ = system_->SetModelObj("./GAME/resources/Object/waterTube/waterTube.gltf");
 
 	whiteTextureHandle_ = system_->LoadTexture("./kEngine/EngineAssets/TemplateResource/texture/white5x5.png");
 	clicleTextureHandle_ = system_->LoadTexture("./kEngine/EngineAssets/TemplateResource/texture/circle_withAlpha.png");
@@ -187,6 +188,43 @@ UITest::UITest(kEngine* system) {
 	system_->GetEffectManager()->GetParticleManager()->LinkEmitterToEmitter(linkData2);
 	system_->GetEffectManager()->GetParticleManager()->LinkEmitterToEmitter(linkData2);
 
+	/// 液体テスト（エンジン内蔵の球）
+	waterTube_ = std::make_unique<Object>();
+	waterTube_->IntObject(system_);
+	waterTube_->CreateModelData(waterTubeHandle_);
+
+	for (int i = 0; i <= 7; i++) {
+		auto& m = *waterTube_->objectParts_[i].materialConfig;
+		m.enableLighting = true;
+		m.reflectiveStrength = 0.4f;
+		if (i < 2) {
+			m.textureHandle = whiteTextureHandle_;;
+			m.textureColor = { 1.0f,1.0f,1.0f,0.3f };
+		}
+		if (i > 5) {
+			m.MakePSOLiquid();
+			m.intensity = 0.0f;
+			m.textureHandle = whiteTextureHandle_;;
+			m.heightScale = 0.0f;
+			m.textureColor3 = { 0.0f, 0.0f, 0.0f, 1.0f };
+		}
+	}
+	waterTube_->objectParts_[6].materialConfig->textureColor = { 0.75f, 0.08f, 0.10f, 1.0f };
+	waterTube_->objectParts_[6].materialConfig->textureColor2 = { 1.0f, 0.45f, 0.45f, 1.0f };
+	waterTube_->objectParts_[6].materialConfig->textureColor3 = { 1.0f, 0.45f, 0.45f, -2.8f };
+	waterTube_->objectParts_[7].materialConfig->textureColor = { 0.10f, 0.08f, 0.10f, 1.0f };
+	waterTube_->objectParts_[7].materialConfig->textureColor2 = { 0.10f, 1.0f, 0.45f, 1.0f };
+	waterTube_->objectParts_[7].materialConfig->textureColor3 = { 0.10f, 1.0f, 0.45f, -2.8f };
+
+
+	//{
+	//	auto& m = *liquid_->objectParts_[0].materialConfig;
+	//	m.MakePSOLiquid();
+	//	m.textureColor = { 0.75f, 0.08f, 0.10f, 1.0f };   // 液体：赤
+	//	m.textureColor2 = { 1.0f, 0.45f, 0.45f, 1.0f };   // 液面：明るい赤
+	//	m.intensity = 0.4f;                               // 縁の光
+	//}
+
 }
 
 UITest::~UITest() {
@@ -216,6 +254,14 @@ void UITest::Update() {
 	skydome_->Update();
 
 	ground_->Update();
+
+	/// 液体：水量と傾きだけ渡す（位置・拡大はシェーダー側で取る）
+	for (int k = 0; k < 2; k++) {
+		auto& m = *waterTube_->objectParts_[6 + k].materialConfig;
+		m.heightScale = waterLevel_[k];                                         // 0～1
+		m.textureColor3 = { waterTilt_[k].x, waterTilt_[k].y, kWaterHalfHeight, m.textureColor3.w };
+	}
+	waterTube_->Update();
 
 	detailButton_->Update();
 
@@ -311,12 +357,13 @@ void UITest::Draw() {
 	/// 実体処理
 	//skydome_->Draw();
 	skybox_->Draw();
-	ground_->Draw();
+	//ground_->Draw();
 	//box_->Draw();
 	detailButton_->Render();
 	button_->Render();
 	//panel_->Render();
 	defaultMenu_->Draw();
+	waterTube_->Draw();
 
 #ifdef USE_IMGUI
 	/// ImGui処理
@@ -456,11 +503,21 @@ void UITest::ImGuiPart() {
 
 		ImGui::SliderFloat3("Rotation", &box_->mainPosition.transform.rotate.x, 0.0f, 10.0f);
 		ImGui::SliderFloat3("Position", &box_->mainPosition.transform.translate.x, 0.0f, 10.0f);
-		
+
 		ImGui::SliderFloat3("UVTrans", &box_->objectParts_[0].materialConfig->uvTranslate.x, -20.0f, 20.0f);
 		ImGui::SliderFloat3("Rotation2", &box_->objectParts_[1].transform.rotate.x, 0.0f, 10.0f);
 		ImGui::End();
 	}
 
+	{
+		ImGui::Begin("Water Tube");
+		ImGui::SliderFloat("Level 1", &waterLevel_[0], 0.0f, 1.0f);
+		ImGui::SliderFloat("Level 2", &waterLevel_[1], 0.0f, 1.0f);
+		ImGui::SliderFloat2("Tilt 1", &waterTilt_[0].x, -1.0f, 1.0f);
+		ImGui::SliderFloat2("Tilt 2", &waterTilt_[1].x, -1.0f, 1.0f);
+		ImGui::SliderFloat("Center Offset_1", &waterTube_->objectParts_[6].materialConfig->textureColor3.w, -3.0f, 3.0f);
+		ImGui::SliderFloat("Center Offset_2", &waterTube_->objectParts_[7].materialConfig->textureColor3.w, -3.0f, 3.0f);
+		ImGui::End();
+	}
 }
 #endif 

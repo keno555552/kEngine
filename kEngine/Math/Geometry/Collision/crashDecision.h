@@ -8,6 +8,8 @@
 #include "Data/Geometry/Shape/crashIncluder.h"
 
 
+
+#pragma region 描画関連
 /// <summary>
 /// Draw HitBox
 /// </summary>
@@ -32,7 +34,22 @@ extern void DrawHitBox(float posX, float posY, float width, float height, unsign
 /// <param name="color"></param>
 extern void DrawAABB(const AABB& aabb, const Matrix4x4& viewProjectionMatrix, const Matrix4x4& viewportMatrix, int color);
 
+#pragma endregion
 
+#pragma region 補助関数
+
+/// <summary>
+/// OBB を作る（回転は Transform と同じオイラー角。エンジンの回転順 X→Y→Z）
+/// </summary>
+OBB MakeOBB(const Vector3& center, const Vector3& rotate, const Vector3& halfSize);
+
+/// <summary>
+/// OBB を軸 L に投影したときの「影の半分の長さ」
+/// （L が長さ 1 でなければ、結果も |L| 倍になる）
+/// </summary>
+float ProjectHalfLength(const OBB& obb, const Vector3& L);
+
+#pragma endregion
 
 #pragma region 当たり判定
 
@@ -167,11 +184,10 @@ bool crashDecision(const AABB& aabb1, const Sphere& sphere);
 /// <summary>
 /// AABB & Segment Hit Decision
 /// </summary>
-/// <param name="s1">AABB</param>
-/// <param name="s2">Sphere</param>
+/// <param name="tOut">（任意）線分が AABB に入る t（origin + diff * t）。始点が既に中なら 0 未満</param>
+/// <param name="normalOut">（任意）入った面の法線（外向き）。始点が中の時は意味なし</param>
 /// <returns>isHit</returns>
-bool crashDecision(const AABB& aabb1, const Segment& lineBase);
-
+bool crashDecision(const AABB& aabb1, const Segment& lineBase, float* tOut = nullptr, Vector3* normalOut = nullptr);
 
 /// <summary>
 /// Ray & AABB Hit Decision
@@ -189,6 +205,16 @@ bool crashDecision(const AABB& aabb, const Ray& ray);
 /// <param name="aabb">AABB</param>
 /// <returns>isHit</returns>
 bool crashDecision(const Sphere& sphere, const Ray& ray, float* tOut = nullptr);
+
+/// <summary>
+/// OBB & OBB Hit Decision（分離軸判定：15 軸）
+/// </summary>
+bool crashDecision(const OBB& a, const OBB& b);
+
+/// <summary>
+/// AABB & OBB Hit Decision（AABB を回転なしの OBB にして判定）
+/// </summary>
+bool crashDecision(const AABB& aabb, const OBB& obb);
 
 #pragma endregion
 

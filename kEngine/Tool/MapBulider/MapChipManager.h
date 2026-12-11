@@ -6,6 +6,7 @@
 #include <vector>
 #include <optional>
 #include <utility>
+#include "Tool/StateCounter/StateCounter.h"
 #include "Data/Game/MapChip/MapChipField.h"
 #include "Tool/MapBulider/Reader/MapReader.h"
 
@@ -13,6 +14,12 @@
 struct BrokenBlock {
 	Vector3 position;       // 格子の中心
 	std::string unitName;   // "kDirt" / "kRock" など
+};
+
+enum class BlockHitResult {
+	None,      // ブロックが無い
+	Damaged,   // 削れたけど残っている（壊れないブロックもこれ）
+	Broken,    // 壊れた
 };
 
 /// 全マップ（レイヤー）の窓口。MapChipField / MapReader は外に出さない
@@ -79,6 +86,7 @@ public:
 	bool Place(int handle, const Vector3& position, const std::string& unitName);
 	void UpdateBlocks();
 	void DrawBlocks(const Vector3& center, float drawRadius);
+	std::optional<Vector3> GetBlockCenterAt(const Vector3& position) const;
 
 	/// ================= 問い合わせ（ワールド座標） ================= ///
 	/// collision レイヤーのどれかが壁なら true
@@ -91,10 +99,35 @@ public:
 	Vector2 GetBlockSize() const;
 	/// 前回取り出してから壊れたブロックの中心（演出用）。取り出すと空になる(std::exchange)
 	std::vector<BrokenBlock> ConsumeBrokenPositions() { return std::exchange(brokenBlock_, {}); }
+	/// position のブロックを attack で叩く（耐久 = 標識 hpName、防御 = 標識 defName。壊れたら Break と同じ扱い）
+	BlockHitResult Hit(const Vector3& position, float attack,
+		const std::string& hpName = "hp", const std::string& defName = "def");
 
+	/// ================= 当たり判定 ================= ///
+	/// position のブロックの AABB（無ければ nullopt）
+	std::optional<AABB> GetBlockAABBAt(const Vector3& position) const;
+	/// position のマスを中心に、周り radius マス（radius = 1 → 3×3）にあるブロックの AABB（collision レイヤーのみ）
+	std::vector<AABB> GetBlockAABBsAround(const Vector3& position, int radius = 1) const;
 
 	/// ================= デバッグ ================= ///
 	const std::string& GetLog() const { return reader_->GetLog(); }
+
+private:
+
+	kEngine* system_ = nullptr;
+
+	/// 叩かれたブロックの耐久（叩かれた物だけ）。key = マス番号
+	std::unordered_map<long long, StateCounter> blockHP_;
+
+	std::unique_ptr<MapReader> reader_;
+	MapReader::SpawnFunc userDefault_;
+
+	/// ★宣言順に注意：data を先に → 解放は layers_ が先（field は data を借りている）
+	std::map<std::string, std::unique_ptr<MapData>> dataStore_;
+	std::vector<std::unique_ptr<MapLayer>> layers_;   // index = handle（Unload したら nullptr）
+
+	/// 壊れたブロックを記録するところ
+	std::vector<BrokenBlock> brokenBlock_;
 
 private:
 	int PushLayer(const MapGrid& grid, const MapData* data);
@@ -102,12 +135,7 @@ private:
 	const MapLayer* GetCollisionLayer() const;
 	const MapData* LoadMapData(const std::string& jsonPath);
 	static std::string NormalizePath(const std::string& path);
-
-	std::unique_ptr<MapReader> reader_;
-	MapReader::SpawnFunc userDefault_;
-	/// ★宣言順に注意：data を先に → 解放は layers_ が先（field は data を借りている）
-	std::map<std::string, std::unique_ptr<MapData>> dataStore_;
-	std::vector<std::unique_ptr<MapLayer>> layers_;   // index = handle（Unload したら nullptr）
-	/// 壊れたブロックを記録するところ
-	std::vector<BrokenBlock> brokenBlock_;
+	static long long MakeKey(const MapIndex& m) {
+		return (static_cast<long long>(m.x) << 32) | static_cast<unsigned int>(m.y);
+	}
 };

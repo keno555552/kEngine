@@ -172,6 +172,16 @@ void ParticleManager::SetEmitterPosition(int emitterId, const Vector3& position)
 	emitterList_[emitterId]->SetPosition(position);
 }
 
+void ParticleManager::SetEmitterRotation(int emitterId, const Vector3& rotation) {
+	if (EmitterIDCheckMiss(emitterId)) return;
+	emitterList_[emitterId]->SetRotation(rotation);
+}
+
+void ParticleManager::SetEmitterScale(int emitterId, const Vector3& scale) {
+	if (EmitterIDCheckMiss(emitterId)) return;
+	emitterList_[emitterId]->SetScale(scale);
+}
+
 void ParticleManager::SetEmitterEnd(int emitterId, bool isEnd) {
 
 	/// EmitterIdが存在するか確認
@@ -288,7 +298,40 @@ void ParticleManager::UpdateEmitterLinks() {
 			[&](const EmitterLink& l) { return l.name == delayData.linkName; });
 		if (linkIt == emitterLinks_.end()) continue;
 		auto& linkData = *linkIt;
+
+		/// 撃つ相手の線を名前で探す（無ければ 1 回だけ警告）
+		const int targetId = GetEmitterIdByName(linkData.targetName);
+		if (targetId == -1) {
+			if (warnedLinks_.insert(linkData.name).second) {
+				Logger::Log("[kError] ParticleManager::UpdateEmitterLinks() target not found: " + linkData.targetName);
+			}
+			continue;
+		}
+		auto& targetEmitter = emitterList_[targetId];
+
+		/// 位置・大きさ・回転（Link の設定で「元に合わせる」物だけ）
+		ParticlePrototypeOverride ov{};
+		if (linkData.followPosition) {
+			ov.hasStartPosition = true;
+			ov.startPosition = delayData.positionOffset;   // 元の粒子が撃たれた／いた位置
+		}
+		if (linkData.followScale) {
+			ov.hasStartScale = true;
+			ov.startScale = delayData.scaleOffset;
+		}
+		if (linkData.followRotation) {
+			/// 回転は「線の向き」として渡す（粒子の向き＋飛ぶ方向の両方に効く）
+			targetEmitter->SetRotation(delayData.rotationOffset);
+		}
+
+		targetEmitter->Emit(delayData.emittyCount, &ov);
 	}
+
+	/// 撃ち終わった物を消す（残すと delayDataList_ が増え続ける）
+	delayDataList_.erase(
+		std::remove_if(delayDataList_.begin(), delayDataList_.end(),
+			[](const ::delayData& d) { return d.hasEmitted; }),
+		delayDataList_.end());
 }
 
 bool ParticleManager::EmitterIDCheckMiss(int emitterId) {

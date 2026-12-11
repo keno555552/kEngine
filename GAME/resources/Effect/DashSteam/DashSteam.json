@@ -1,0 +1,13 @@
+{
+    "kind": "Effect",
+    "links": [],
+    "name": "DashSteam",
+    "particles": [
+        {
+            "isRoot": true,
+            "path": "Particle/DashSteam.json"
+        }
+    ],
+    "relativePaths": true,
+    "version": 1
+}

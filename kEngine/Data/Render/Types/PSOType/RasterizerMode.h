@@ -12,9 +12,9 @@ enum class RasterizerMode{
 };
 
 template <>
-inline const std::map<RasterizerMode, std::string> EnumNameMap<RasterizerMode> = {
-	{ RasterizerMode::CullBack,		"CullBack" },
-	{ RasterizerMode::CullFront,	"CullFront" },
-	{ RasterizerMode::CullNone,		"CullNone" },
-	{ RasterizerMode::Wireframe,	"Wireframe" }
+inline const std::map<RasterizerMode, EnumInfo<RasterizerMode>> EnumInfoMap<RasterizerMode> = {
+    { RasterizerMode::CullBack,{ "CullBack" } },
+    { RasterizerMode::CullFront,{ "CullFront" } },
+    { RasterizerMode::CullNone,{ "CullNone" } },
+    { RasterizerMode::Wireframe,{ "Wireframe" } }
 };

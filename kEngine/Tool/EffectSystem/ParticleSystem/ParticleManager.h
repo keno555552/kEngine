@@ -71,11 +71,12 @@ public:
 	/// データセット
 	// 次の Emit() で撃つ位置を指定する（EmitterTiming::SourceEmit の時に使う）
 	void SetEmitterPosition(int emitterId, const Vector3& position);
+	void SetEmitterRotation(int emitterId, const Vector3& rotation);
+	void SetEmitterScale(int emitterId, const Vector3& scale);
 	void SetEmitterEnd(int emitterId, bool isEnd);
 	void SetEmitterDead(int emitterId);
 	void SetLinkLog(bool enable) { isLinkLogEnabled_ = enable; }
 	void UpdatePrototype(int emitterId, const ParticlePrototype& proto, int maxParticles);
-
 
 	/// データ取得
 	int GetEmitterCount() const { return static_cast<int>(emitterList_.size()); }

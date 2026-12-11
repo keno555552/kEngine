@@ -85,6 +85,7 @@ void Object::CreateModelData(int modelHandle) {
 	// 今はskinning用な行列を生成だけ
 	system_->CreateModelRoot(this);
 }
+
 // �Փ˂����I�u�W�F�N�g�̃|�C���^�[��n��
 Object* Object::Collision(const std::vector<Object*>& obj)
 {
@@ -140,3 +141,78 @@ void Object::CopyObject(Object* target) {
 	}
 }
 
+bool ArrowPoint::Init(const ModelData& model, const std::string& nodeName) {
+	name_ = nodeName;
+	parentName_.clear();
+	ownerObject_ = nullptr;
+	followObject_ = nullptr;
+
+	const uint32_t index = model.FindNodeIndex(nodeName);
+	valid_ = (index != (uint32_t)-1);
+	if (!valid_) return false;
+
+	uint32_t parentMesh = (uint32_t)-1;
+	localMatrix_ = model.GetNodeModelMatrix(index, &parentMesh);
+
+	/// 付いているパーツの名前（ObjectPart の name は meshDataList の name と同じ）
+	if (parentMesh < model.meshDataList.size()) {
+		parentName_ = model.meshDataList[parentMesh].name;
+	}
+	return true;
+}
+
+bool ArrowPoint::SetParent(const Object* ownerObject) {
+	ownerObject_ = nullptr;
+	followObject_ = nullptr;
+	if (!valid_ || !ownerObject) return false;
+
+	/// 本体に付いている
+	if (parentName_.empty()) {
+		ownerObject_ = ownerObject;
+		return true;
+	}
+
+	/// 同じ名前のパーツを探す（見つからない = 別のモデル → 登録しない）
+	///  ※ FindPartByName は見つからない時にログを出すので使わない
+	for (const auto& part : ownerObject->objectParts_) {
+		if (part.name == parentName_) {
+			ownerObject_ = ownerObject;
+			followObject_ = &part;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ArrowPoint::GetWorldMatrix(Matrix4x4& out) const {
+	if (!ownerObject_) return false;
+
+	/// 描画（DrawDataCollector::ObjectWVPAdjustment3D）と同じ組み立て：
+	///  パーツは Euler、本体は Quaternion（rotateQuat は private なので EulerToQuaternion で同じ物を作る）
+	Matrix4x4 partMatrix = Identity();
+	if (followObject_) {
+		const Transform& t = followObject_->transform;
+		partMatrix = MakeAffineMatrix(t.scale, t.rotate, t.translate);
+	}
+	const Transform& m = ownerObject_->mainPosition.transform;
+	const Matrix4x4 mainMatrix = MakeAffineMatrix(m.scale, EulerToQuaternion(m.rotate), m.translate);
+
+	Matrix4x4 local = localMatrix_;   // Matrix4x4::operator* が const でないため、コピーしてから掛ける
+	out = local * partMatrix * mainMatrix;
+	return true;
+}
+
+bool ArrowPoint::GetWorldPosition(Vector3& out) const {
+	Matrix4x4 m;
+	if (!GetWorldMatrix(m)) return false;
+	out = { m.m[3][0], m.m[3][1], m.m[3][2] };
+	return true;
+}
+
+bool ArrowPoint::GetWorldDirection(Vector3& out) const {
+	Matrix4x4 m;
+	if (!GetWorldMatrix(m)) return false;
+	/// 本体の拡大で長さが変わるので正規化
+	out = Normalize(Vector3{ m.m[1][0], m.m[1][1], m.m[1][2] });
+	return true;
+}

@@ -263,16 +263,16 @@ private:
 		return false;
 	}
 
-	/// EnumNameMap<T> から項目を作る Combo（LightModelType のように -1 から始まっても OK）
+	/// EnumInfoMap<T> から項目を作る Combo（LightModelType のように -1 から始まっても OK）
 	/// hidden：パーティクルで使えない値を隠す
 	template <typename EnumType>
 	bool EnumMapCombo(const char* label, EnumType& value, std::initializer_list<EnumType> hidden = {}) {
 		bool changed = false;
 		if (ImGui::BeginCombo(label, GetEnumName(value).c_str())) {
-			for (const auto& [e, name] : EnumNameMap<EnumType>) {
+			for (const auto& [e, info] : EnumInfoMap<EnumType>) {
 				if (std::find(hidden.begin(), hidden.end(), e) != hidden.end()) continue;
 				const bool selected = (e == value);
-				if (ImGui::Selectable(name.c_str(), selected)) { value = e; changed = true; }
+				if (ImGui::Selectable(info.name.c_str(), selected)) { value = e; changed = true; }
 				if (selected) ImGui::SetItemDefaultFocus();
 			}
 			ImGui::EndCombo();

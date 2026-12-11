@@ -13,11 +13,11 @@ enum class BlendModeType
 };
 
 template <>
-inline const std::map<BlendModeType, std::string> EnumNameMap<BlendModeType> = {
-	{ BlendModeType::Opaque,			"Opaque" },
-	{ BlendModeType::AlphaBlend,		"AlphaBlend" },
-	{ BlendModeType::AddBlend,			"AddBlend" },
-	{ BlendModeType::SubtractBlend,		"SubtractBlend" },
-	{ BlendModeType::MultiplyBlend,		"MultiplyBlend" },
-	{ BlendModeType::ScreenBlend,		"ScreenBlend" }
+inline const std::map<BlendModeType, EnumInfo<BlendModeType>> EnumInfoMap<BlendModeType> = {
+	{ BlendModeType::AlphaBlend,{ "AlphaBlend" } },
+	{ BlendModeType::AddBlend,{ "AddBlend" } },
+	{ BlendModeType::SubtractBlend,{ "SubtractBlend" } },
+	{ BlendModeType::MultiplyBlend,{ "MultiplyBlend" } },
+	{ BlendModeType::ScreenBlend,{ "ScreenBlend" } },
+	{ BlendModeType::Opaque,{ "Opaque" } },
 };

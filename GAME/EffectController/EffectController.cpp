@@ -9,11 +9,17 @@ namespace {
 
 	/// エフェクト表：1つの GameFx に複数パス → ランダム
 	const FxEntry kTable[] = {
-		{ GameFx::HitRock,{ "./GAME/resources/Effect/HitRock/HitRock.json" } },
-		{ GameFx::BreakRock,{ "./GAME/resources/Effect/BrokeRock/BrokeRock.json",
+		{ GameFx::HitRock,   { "./GAME/resources/Effect/HitRock/HitRock.json"		} },
+		{ GameFx::BreakRock, { "./GAME/resources/Effect/BrokeRock/BrokeRock.json",
 							   "./GAME/resources/Effect/BrokeRock2/BrokeRock2.json",
 							   "./GAME/resources/Effect/BrokeRock3/BrokeRock3.json" } },
+		{ GameFx::DashSteam, { "./GAME/resources/Effect/DashSteam/DashSteam.json"	} },
+		{ GameFx::SwingTrail,{ "./GAME/resources/Effect/SwingTrail/SwingTrail.json" } }
 	};
+
+	/// 土の Effect は石の Prototype からテクスチャだけ差し替えて作る
+	constexpr const char* kDirtTexturePath = "./GAME/resources/Stage/1YearGame/MapResource/dirt.png";
+
 }
 
 void EffectController::Initialize(kEngine* system, bool isMust) {
@@ -22,15 +28,15 @@ void EffectController::Initialize(kEngine* system, bool isMust) {
 	auto* em = system_->GetEffectManager();
 	for (auto& list : handles_) list.clear();
 
-	/// --- ファイルから ---
-	Load(GameFx::HitRock, "./GAME/resources/Effect/HitRock/HitRock.json");
-
-	Load(GameFx::BreakRock, "./GAME/resources/Effect/BrokeRock/BrokeRock.json");
-	Load(GameFx::BreakRock, "./GAME/resources/Effect/BrokeRock2/BrokeRock2.json");
-	Load(GameFx::BreakRock, "./GAME/resources/Effect/BrokeRock3/BrokeRock3.json");
+	/// --- 表から読み込む ---
+	for (const auto& entry : kTable) {
+		for (const char* path : entry.paths) {
+			Load(entry.fx, path);
+		}
+	}
 
 	/// --- 土：石の Prototype をもらってテクスチャだけ変え、新しい Effect にする ---
-	const int dirtTex = system_->LoadTexture("./GAME/resources/Stage/1YearGame/MapResource/dirt.png");
+	const int dirtTex = system_->LoadTexture(kDirtTexturePath);
 	for (int src : handles_[(size_t)GameFx::BreakRock]) {
 		EffectData data;
 		if (!em->GetEffectData(src, data)) continue;
@@ -61,12 +67,18 @@ void EffectController::Finalize() {
 }
 
 void EffectController::Play(GameFx fx, const Vector3& position) {
+	Transform t{};
+	t.translate = position;
+	Play(fx, t);
+}
+
+void EffectController::Play(GameFx fx, const Transform& transform) {
 	if (!system_) return;
 	const auto& list = handles_[(size_t)fx];
 	if (list.empty()) return;
 
 	std::uniform_int_distribution<size_t> pick(0, list.size() - 1);
-	system_->GetEffectManager()->Play(list[pick(rng_)], position);
+	system_->GetEffectManager()->Play(list[pick(rng_)], transform);
 }
 
 void EffectController::Load(GameFx fx, const char* path) {

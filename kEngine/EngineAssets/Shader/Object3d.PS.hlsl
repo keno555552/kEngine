@@ -1,19 +1,5 @@
 #include "CommonTypes.hlsli"
-#if defined(LIGHT_MODEL_LAMBERT)
-#include "./LightingLambert/Lambert.hlsl"
-#endif
-
-#if defined(LIGHT_MODEL_HALF)
-#include "./LightingLambert/HalfLambert.hlsl"
-#endif
-
-#if defined(LIGHT_MODEL_PHONG)
-#include "./LightingLambert/PhongReflection.hlsl"
-#endif
-
-#if defined(LIGHT_MODEL_BLINN_PHONG)
-#include "./LightingLambert/BlinnPhongReflection.hlsl"
-#endif
+#include "LightingPart.hlsli"
 
 
 // Constant buffers
@@ -56,112 +42,12 @@ PixelShaderOutput main(VertexShaderOutput input)
     
         if (usinglayer.enableLighting == 1)
         {
-            float3 result = 0;
-            float totalWeight = 0.0f;
-
-            float3 N = normalize(input.normal);
-
-            uint lightCount = gLightCount;
-        
-        // 多光源迴圈
-        [loop]
-            for (uint i = 0; i < lightCount; i++)
-            {
-                LightGPU L = gLights[i];
+            float3 lightFactor = ComputeLightFactor(gLights, gLightCount,
+                                                    normalize(input.normal),
+                                                    input.worldPosition,
+                                                    gCamera.position,
+                                                    usinglayer.shininess);
             
-                float3 lightDir = 0;
-                float3 lightColor = 0;
-                bool validLight = true;
-            
-            // DirectionalLight
-                if (L.type == 0)
-                {
-                    lightDir = normalize(-L.direction);
-                    lightColor = L.color * L.intensity;
-                }
-            
-            // Point Light
-                else if (L.type == 1)
-                {
-                    float3 toLight = L.position - input.worldPosition;
-                    float dist = length(toLight);
-                    lightDir = normalize(toLight);
-
-                // 距離衰減
-                    float atten = saturate(1.0f - dist / L.range);
-
-                    lightColor = L.color * L.intensity * atten;
-                }
-            
-            // Spot Light
-                else if (L.type == 2)
-                {
-                    float3 toLight = L.position - input.worldPosition;
-                    float dist = length(toLight);
-                    lightDir = normalize(toLight);
-
-                // 距離衰減
-                    float atten = saturate(1.0f - dist / L.range);
-
-            // Spot cone（方向衰減）
-                    float cosTheta = dot(lightDir, normalize(-L.direction));
-                    float spotFactor = saturate(cosTheta / cos(L.angle));
-
-                    lightColor = L.color * L.intensity * atten * spotFactor;
-                }
-                else
-                {
-                    validLight = false;
-                }
-
-                if (!validLight)
-                    continue;
-
-            
-            
-#if defined(LIGHT_MODEL_LAMBERT)
-                result += ApplyLighting_Lambert(N, lightDir, lightColor);
-                totalWeight += 1.0f;
-#endif
-        
-#if defined(LIGHT_MODEL_HALF)
-                result += ApplyLighting_HalfLambert(N, lightDir, lightColor);
-                totalWeight += 1.0f;
-#endif
-       
-#if defined (LIGHT_MODEL_PHONG)
-
-                result += ApplyLighting_PhongReflection(N,
-                                                        lightDir,
-                                                        lightColor,
-                                                        input.worldPosition,
-                                                        gCamera.position,
-                                                        usinglayer.shininess);
-                totalWeight += 1.0f;
-#endif 
-       
-#if defined (LIGHT_MODEL_BLINN_PHONG)
-
-                result += ApplyLighting_BlinnPhongReflection(N,
-                                                            lightDir,
-                                                            lightColor,
-                                                            input.worldPosition,
-                                                            gCamera.position,
-                                                            usinglayer.shininess);
-                totalWeight += 1.0f;
-#endif 
-       
-            
-        //result += gMaterial.color.rgb * textureColor.rgb;
-        //totalWeight += 1.0f;
-        
-        
-        //lightFactor = (gMaterial.color.rgb + lightFactor) * 0.5f;
-        //float3 finalColor = textureColor.rgb * lightFactor * gDirectionalLight.intensity;
-        
-            }
-            
-            float3 lightFactor = result / max(totalWeight, 1.0f);
             layerColor = usinglayer.color.rgb * textureColor.rgb * lightFactor;
             layerAlpha = usinglayer.color.a * textureColor.a;
         

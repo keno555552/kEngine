@@ -10,6 +10,7 @@ enum class RenderModelType {
 	Environment,
 	Sprite2D,
 	FlameNeonGlow,
+	Liquid,
 
 	/// PostProcess用の描画モデル
 	ColorGradient,
@@ -25,20 +26,22 @@ enum class RenderModelType {
 	NumOfRenderModels,
 };
 
-template<>
-inline const std::map<RenderModelType, std::string> EnumNameMap<RenderModelType> = {
-	{ RenderModelType::Static,				"Static" },
-	{ RenderModelType::Skinned,				"Skinned" },
-	{ RenderModelType::DebugLine,			"DebugLine" },
-	{ RenderModelType::Environment,			"Environment" },
-	{ RenderModelType::Sprite2D,			"Sprite2D" },
-	{ RenderModelType::FlameNeonGlow,		"FlameNeonGlow" },
-	{ RenderModelType::ColorGradient,		"ColorGradient" },
-	{ RenderModelType::Vignette,			"Vignette" },
-	{ RenderModelType::Blur,				"Blur" },
-	{ RenderModelType::Outline,				"Outline" },
-	{ RenderModelType::OutlinePrewittDepth, "OutlinePrewittDepth" },
-	{ RenderModelType::Dissolve,			"Dissolve" },
-	{ RenderModelType::Noise,				"Noise" },
-	{ RenderModelType::FullscreenQuad,		"FullscreenQuad" }
+template <>
+inline const std::map<RenderModelType, EnumInfo<RenderModelType>> EnumInfoMap<RenderModelType> = {
+	{ RenderModelType::Sprite2D				,{ "Sprite2D" } },
+	{ RenderModelType::Static				,{ "Static" } },
+	{ RenderModelType::Skinned				,{ "Skinned" } },
+	{ RenderModelType::DebugLine			,{ "DebugLine" } },
+	{ RenderModelType::Environment			,{ "Environment" } },
+	{ RenderModelType::FlameNeonGlow		,{ "FlameNeonGlow" } },
+	{ RenderModelType::Liquid				,{ "Liquid" } },
+
+	{ RenderModelType::FullscreenQuad		,{ "FullscreenQuad" } },
+	{ RenderModelType::ColorGradient		,{ "ColorGradient" } },
+	{ RenderModelType::Vignette				,{ "Vignette" } },
+	{ RenderModelType::Blur					,{ "Blur" } },
+	{ RenderModelType::Outline				,{ "Outline" } },
+	{ RenderModelType::OutlinePrewittDepth	,{ "OutlinePrewittDepth" } },
+	{ RenderModelType::Dissolve				,{ "Dissolve" } },
+	{ RenderModelType::Noise				,{ "Noise" } }
 };

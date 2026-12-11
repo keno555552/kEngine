@@ -61,49 +61,8 @@ public:
 	void MakePSOParticle();
 	void MakePSOEnvironment();
 	void MakePSODebugLine();
+	void MakePSOLiquid();
 };
-
-//struct MaterialConfigHash {
-//    size_t operator()(const MaterialConfig& m) const noexcept {
-//        size_t h = 0;
-//        auto hash_combine = [&](auto&& v) {
-//            h ^= std::hash<std::decay_t<decltype(v)>>{}(v)
-//                +0x9e3779b9 + (h << 6) + (h >> 2);
-//            };
-//
-//        // -------- 使用者設定（可比較、可 hash） --------
-//        hash_combine(m.useModelTexture);
-//        hash_combine(m.textureHandle);
-//
-//        hash_combine(m.uvTranslate.x);
-//        hash_combine(m.uvTranslate.y);
-//        hash_combine(m.uvTranslate.z);
-//
-//        hash_combine(m.uvScale.x);
-//        hash_combine(m.uvScale.y);
-//        hash_combine(m.uvScale.z);
-//
-//        hash_combine(m.uvRotate.x);
-//        hash_combine(m.uvRotate.y);
-//        hash_combine(m.uvRotate.z);
-//
-//        hash_combine(m.textureColor.x);
-//        hash_combine(m.textureColor.y);
-//        hash_combine(m.textureColor.z);
-//        hash_combine(m.textureColor.w);
-//
-//        hash_combine((int)m.lightModelType);
-//        hash_combine(m.enableLighting);
-//        hash_combine(m.shininess);
-//
-//        // -------- 引擎內部資料（不 hash） --------
-//        // m.uvTransformMatrix
-//        // m.materialResourceHandle
-//        // m.drawState
-//
-//        return h;
-//    }
-//};
 
 /// MaterialConfig初期化
 void InitMaterialConfig(MaterialConfig* materialConfig);

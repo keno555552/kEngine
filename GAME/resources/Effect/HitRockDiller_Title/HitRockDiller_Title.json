@@ -1,0 +1,13 @@
+{
+    "kind": "Effect",
+    "links": [],
+    "name": "HitRockDiller_Title",
+    "particles": [
+        {
+            "isRoot": true,
+            "path": "Particle/HitRock.json"
+        }
+    ],
+    "relativePaths": true,
+    "version": 1
+}

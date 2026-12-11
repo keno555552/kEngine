@@ -61,6 +61,26 @@ void DebugDraw::AddAABB(const AABB& aabb, const Vector4& color) {
     AddLine(p3, p7, color);
 }
 
+void DebugDraw::AddOBB(const OBB& obb, const Vector4& color) {
+	/// 中心から各軸方向に「半分の長さ」だけ伸ばしたベクトル
+	const Vector3 ax = obb.orientations[0] * obb.size.x;
+	const Vector3 ay = obb.orientations[1] * obb.size.y;
+	const Vector3 az = obb.orientations[2] * obb.size.z;
+	const Vector3& c = obb.center;
+
+	/// 8 頂点（0～3 が手前の面、4～7 が奥の面。並びは AddAABB と同じ）
+	const Vector3 p[8] = {
+		c - ax - ay - az, c + ax - ay - az, c + ax + ay - az, c - ax + ay - az,
+		c - ax - ay + az, c + ax - ay + az, c + ax + ay + az, c - ax + ay + az,
+	};
+	for (int i = 0; i < 4; ++i) {
+		const int next = (i + 1) % 4;
+		AddLine(p[i], p[next], color);           // 手前の面
+		AddLine(p[i + 4], p[next + 4], color);   // 奥の面
+		AddLine(p[i], p[i + 4], color);          // 側面
+	}
+}
+
 void DebugDraw::AddSphere(const Sphere& sphere, const Vector4& color, Camera* camera) {
 
 	Vector4 darkColor; // 半透明の暗い色
