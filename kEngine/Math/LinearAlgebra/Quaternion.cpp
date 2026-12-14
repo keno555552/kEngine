@@ -103,7 +103,7 @@ Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t) {
 	Quaternion q1n = Normalize(q1);
 	Quaternion q2n = Normalize(q2);
 
-	float dot = Dot(q1, q2);
+	float dot = Dot(q1n, q2n);
 
 	if (dot < 0) {
 		q1n = -q1n;
@@ -184,29 +184,42 @@ Quaternion EulerToQuaternion(const Vector3& euler) {
 
 
 Vector3 QuaternionToEuler(const Quaternion& q) {
+	//Vector3 euler;
+	//
+	//float x = q.x;
+	//float y = q.y;
+	//float z = q.z;
+	//float w = q.w;
+	//
+	//// yaw (Y)
+	//float siny = 2.0f * (w * y + x * z);
+	//float cosy = 1.0f - 2.0f * (y * y + x * x);
+	//euler.y = atan2f(siny, cosy);
+	//
+	//// pitch (X)
+	//float sinp = 2.0f * (w * x - y * z);
+	//sinp = sinp > 1.0f ? 1.0f : sinp;
+	//sinp = sinp < -1.0f ? -1.0f : sinp;
+	//euler.x = asinf(sinp);
+	//
+	//// roll (Z)
+	//float sinr = 2.0f * (w * z + x * y);
+	//float cosr = 1.0f - 2.0f * (z * z + y * y);
+	//euler.z = atan2f(sinr, cosr);
+	//
+	//return euler;
+
+	/// 行列（Rx * Ry * Rz の並び）にしてから取り出す → EulerToQuaternion の逆になる
+	const Matrix4x4 m = MakeRotateMatrix(Normalize(q));
+
 	Vector3 euler;
+	float sy = -m.m[0][2];
+	sy = sy > 1.0f ? 1.0f : sy;
+	sy = sy < -1.0f ? -1.0f : sy;
 
-	float x = q.x;
-	float y = q.y;
-	float z = q.z;
-	float w = q.w;
-
-	// yaw (Y)
-	float siny = 2.0f * (w * y + x * z);
-	float cosy = 1.0f - 2.0f * (y * y + x * x);
-	euler.y = atan2f(siny, cosy);
-
-	// pitch (X)
-	float sinp = 2.0f * (w * x - y * z);
-	sinp = sinp > 1.0f ? 1.0f : sinp;
-	sinp = sinp < -1.0f ? -1.0f : sinp;
-	euler.x = asinf(sinp);
-
-	// roll (Z)
-	float sinr = 2.0f * (w * z + x * y);
-	float cosr = 1.0f - 2.0f * (z * z + y * y);
-	euler.z = atan2f(sinr, cosr);
-
+	euler.x = atan2f(m.m[1][2], m.m[2][2]);
+	euler.y = asinf(sy);
+	euler.z = atan2f(m.m[0][1], m.m[0][0]);
 	return euler;
 }
 
@@ -228,10 +241,17 @@ Matrix4x4 MakeRotateMatrix(const Quaternion& q) {
 
 	// row-major, v' = v * M，右手系
 	return {
-		1.0f - 2.0f * (yy + zz),  2.0f * (xy - wz),        2.0f * (xz + wy),        0.0f,
-		2.0f * (xy + wz),         1.0f - 2.0f * (xx + zz), 2.0f * (yz - wx),        0.0f,
-		2.0f * (xz - wy),         2.0f * (yz + wx),        1.0f - 2.0f * (xx + yy), 0.0f,
+		1.0f - 2.0f * (yy + zz),  2.0f * (xy + wz),        2.0f * (xz - wy),        0.0f,
+		2.0f * (xy - wz),         1.0f - 2.0f * (xx + zz), 2.0f * (yz + wx),        0.0f,
+		2.0f * (xz + wy),         2.0f * (yz - wx),        1.0f - 2.0f * (xx + yy), 0.0f,
 		0.0f,                     0.0f,                    0.0f,                    1.0f
 	};
+
+	//return {
+	//1.0f - 2.0f * (yy + zz),  2.0f * (xy - wz),        2.0f * (xz + wy),        0.0f,
+	//2.0f * (xy + wz),         1.0f - 2.0f * (xx + zz), 2.0f * (yz - wx),        0.0f,
+	//2.0f * (xz - wy),         2.0f * (yz + wx),        1.0f - 2.0f * (xx + yy), 0.0f,
+	//0.0f,                     0.0f,                    0.0f,                    1.0f
+	//};
 }
 

@@ -58,7 +58,7 @@ Quaternion EulerToQuaternion(const Vector3& euler);
 // Quaternionからオイラー角を求める
 Vector3 QuaternionToEuler(const Quaternion& quaternion);
 
-// Quaternionから回転行列を求める
+// Quaternionから回転行列を求める(行ベクトル用
 Matrix4x4 MakeRotateMatrix(const Quaternion& quaternion);
 
 

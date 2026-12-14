@@ -78,6 +78,12 @@ void Object::CreateModelData(int modelHandle) {
 		newObjectPart.materialConfig->enableLighting = true;
 		newObjectPart.materialConfig->useModelTexture = true;
 		newObjectPart.materialConfig->textureHandle = system_->GetModelTextureHandle(modelHandle, i);
+
+		const uint32_t nodeIndex = modelData->meshDataList[i].nodeIndex;
+		if (!modelData->haveSkinning && nodeIndex < modelData->nodeList.size()) {
+			const Matrix4x4 m = modelData->GetNodeModelMatrix(nodeIndex);
+			newObjectPart.transform.translate = { m.m[3][0], m.m[3][1], m.m[3][2] };
+		}
 		objectParts_.push_back(newObjectPart);
 	}
 
