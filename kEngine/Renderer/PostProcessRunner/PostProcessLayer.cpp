@@ -37,12 +37,12 @@ void PostProcessLayer::Execute(DrawEngine* drawEngine) {
 	}
 }
 
-void PostProcessLayer::SetPassCommandGPU(int passIndex, RenderCommandGPU commandGPU) {
+void PostProcessLayer::SetPassCommandGPU(int passIndex, const RenderCommandGPU& commandGPU) {
 	if (passIndex < 0 || passIndex >= passList_.size()) return;
 	passList_[passIndex]->SetCommandGPU(commandGPU);
 }
 
-void PostProcessLayer::SetPassKernelGPU(int passIndex, KernelDataGPU kernelData) {
+void PostProcessLayer::SetPassKernelGPU(int passIndex, const KernelDataGPU& kernelData) {
 	if (passIndex < 0 || passIndex >= passList_.size()) return;
 	passList_[passIndex]->SetKernel(kernelData);
 }

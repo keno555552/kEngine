@@ -1,5 +1,50 @@
 #include "inputCore.h"
 
+namespace {
+	/// ===== 十字キーの方向番号：0 = 押されていない、1 = 上、時計回りに 4 方向は 1～4、8 方向は 1～8 =====
+
+	/// DirectInput：POV の角度（0～35999、上が 0、右が 9000）→ 方向番号
+	/// 中央（押されていない）は LOWORD が 0xFFFF
+	/// +4499／+2249 は「境界の値は手前の方向に入る」元の判定（> 下限 && <= 上限）に合わせるため
+	int POVTo4Dir(DWORD pov) {
+		if (LOWORD(pov) == 0xFFFF) { return 0; }
+		return static_cast<int>(((pov + 4499) / 9000) % 4) + 1;
+	}
+	int POVTo8Dir(DWORD pov) {
+		if (LOWORD(pov) == 0xFFFF) { return 0; }
+		return static_cast<int>(((pov + 2249) / 4500) % 8) + 1;
+	}
+
+	/// XInput：十字キーのボタン bit → 方向番号（同時押しは上 → 右 → 下 → 左の順で優先）
+	int XButtonsTo4Dir(WORD buttons) {
+		if (buttons & XINPUT_GAMEPAD_DPAD_UP) { return 1; }
+		if (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) { return 2; }
+		if (buttons & XINPUT_GAMEPAD_DPAD_DOWN) { return 3; }
+		if (buttons & XINPUT_GAMEPAD_DPAD_LEFT) { return 4; }
+		return 0;
+	}
+	int XButtonsTo8Dir(WORD buttons) {
+		const bool up = buttons & XINPUT_GAMEPAD_DPAD_UP;
+		const bool right = buttons & XINPUT_GAMEPAD_DPAD_RIGHT;
+		const bool down = buttons & XINPUT_GAMEPAD_DPAD_DOWN;
+		const bool left = buttons & XINPUT_GAMEPAD_DPAD_LEFT;
+		/// 斜めを先に判定
+		if (up && right) { return 2; }
+		if (down && right) { return 4; }
+		if (down && left) { return 6; }
+		if (up && left) { return 8; }
+		if (up) { return 1; }
+		if (right) { return 3; }
+		if (down) { return 5; }
+		if (left) { return 7; }
+		return 0;
+	}
+
+	/// 前フレームと今フレームの方向番号から「押した瞬間／離した瞬間」の方向を返す（なければ 0）
+	int DirTriggerOn(int pre, int cur) { return (pre != cur) ? cur : 0; }
+	int DirTriggerOff(int pre, int cur) { return (pre != cur) ? pre : 0; }
+}
+
 void InputCore::Initialize(DirectXCore* directXDirver, TimeManager* timeManager) {
 	driver_ = directXDirver;
 	timer = std::make_unique<Timer>();
@@ -320,193 +365,27 @@ bool InputCore::gamepadXIIsPush(int key) {
 }
 
 int InputCore::gamepadXI4Direction() {
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { return 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { return 2; };
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { return 3; };
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { return 4; };
-	return 0;
+	return XButtonsTo4Dir(XpadData_.Gamepad.wButtons);
 }
 
 int InputCore::gamepadXI4DirectionTriggerOn() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { preFlag = 1; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { preFlag = 2; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { preFlag = 3; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { preFlag = 4; }
-
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { flag = 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { flag = 2; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { flag = 3; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { flag = 4; }
-
-	if (preFlag != 1 && flag == 1) { return 1; }
-	if (preFlag != 2 && flag == 2) { return 2; }
-	if (preFlag != 3 && flag == 3) { return 3; }
-	if (preFlag != 4 && flag == 4) { return 4; }
-	return 0;
+	return DirTriggerOn(XButtonsTo4Dir(XprePadData_.Gamepad.wButtons), XButtonsTo4Dir(XpadData_.Gamepad.wButtons));
 }
 
 int InputCore::gamepadXI4DirectionTriggerOff() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { preFlag = 1; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { preFlag = 2; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { preFlag = 3; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { preFlag = 4; }
-
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { flag = 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { flag = 2; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { flag = 3; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { flag = 4; }
-
-	if (preFlag == 1 && flag != 1) { return 1; }
-	if (preFlag == 2 && flag != 2) { return 2; }
-	if (preFlag == 3 && flag != 3) { return 3; }
-	if (preFlag == 4 && flag != 4) { return 4; }
-	return 0;
+	return DirTriggerOff(XButtonsTo4Dir(XprePadData_.Gamepad.wButtons), XButtonsTo4Dir(XpadData_.Gamepad.wButtons));
 }
 
 int InputCore::gamepadXI8Direction() {
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		return 2;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		return 4;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		return 6;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		return 8;
-	};
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { return 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { return 3; };
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { return 5; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { return 7; };
-	return 0;
+	return XButtonsTo8Dir(XpadData_.Gamepad.wButtons);
 }
 
 int InputCore::gamepadXI8DirectionTriggerOn() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { preFlag = 1; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { preFlag = 3; };
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { preFlag = 5; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { preFlag = 7; };
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		preFlag = 2;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		preFlag = 4;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		preFlag = 6;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		preFlag = 8;
-	};
-
-
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { flag = 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { flag = 3; };
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { flag = 5; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { flag = 7; };
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		flag = 2;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		flag = 4;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		flag = 6;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		flag = 8;
-	};
-
-	if (preFlag != 1 && flag == 1) { return 1; }
-	if (preFlag != 2 && flag == 2) { return 2; }
-	if (preFlag != 3 && flag == 3) { return 3; }
-	if (preFlag != 4 && flag == 4) { return 4; }
-	if (preFlag != 5 && flag == 5) { return 5; }
-	if (preFlag != 6 && flag == 6) { return 6; }
-	if (preFlag != 7 && flag == 7) { return 7; }
-	if (preFlag != 8 && flag == 8) { return 8; }
-	return 0;
+	return DirTriggerOn(XButtonsTo8Dir(XprePadData_.Gamepad.wButtons), XButtonsTo8Dir(XpadData_.Gamepad.wButtons));
 }
 
 int InputCore::gamepadXI8DirectionTriggerOff() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { preFlag = 1; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { preFlag = 3; };
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { preFlag = 5; }
-	if (XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { preFlag = 7; };
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		preFlag = 2;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		preFlag = 4;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		preFlag = 6;
-	};
-	if ((XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XprePadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		preFlag = 8;
-	};
-
-
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) { flag = 1; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) { flag = 3; };
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) { flag = 5; }
-	if (XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) { flag = 7; };
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		flag = 2;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT)) {
-		flag = 4;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		flag = 6;
-	};
-	if ((XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) &&
-		(XpadData_.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT)) {
-		flag = 8;
-	};
-
-	if (preFlag == 1 && flag != 1) { return 1; }
-	if (preFlag == 2 && flag != 2) { return 2; }
-	if (preFlag == 3 && flag != 3) { return 3; }
-	if (preFlag == 4 && flag != 4) { return 4; }
-	if (preFlag == 5 && flag != 5) { return 5; }
-	if (preFlag == 6 && flag != 6) { return 6; }
-	if (preFlag == 7 && flag != 7) { return 7; }
-	if (preFlag == 8 && flag != 8) { return 8; }
-	return 0;
+	return DirTriggerOff(XButtonsTo8Dir(XprePadData_.Gamepad.wButtons), XButtonsTo8Dir(XpadData_.Gamepad.wButtons));
 }
 
 int InputCore::gamepadXIDirectionFloat() {
@@ -634,165 +513,27 @@ bool InputCore::gamepadDIIsPush(int key) {
 }
 
 int InputCore::gamepadDI4Direction() {
-	if (padData_.rgdwPOV[0] == -1) { return 0; }
-	if (padData_.rgdwPOV[0] > 31500 || padData_.rgdwPOV[0] <= 4500) { return 1; }// 0
-	if (padData_.rgdwPOV[0] > 4500 && padData_.rgdwPOV[0] <= 13500) { return 2; }// 9000
-	if (padData_.rgdwPOV[0] > 13500 && padData_.rgdwPOV[0] <= 22500) { return 3; }// 18000
-	if (padData_.rgdwPOV[0] > 22500 && padData_.rgdwPOV[0] <= 31500) { return 4; }// 27000
-	return -1;
+	return POVTo4Dir(padData_.rgdwPOV[0]);
 }
 
 int InputCore::gamepadDI4DirectionTriggerOn() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (prePadData_.rgdwPOV[0] == -1) {
-		preFlag = 0;
-	} else {
-		if (prePadData_.rgdwPOV[0] > 31500 || prePadData_.rgdwPOV[0] <= 4500) { preFlag = 1; }// 0
-		if (prePadData_.rgdwPOV[0] > 4500 && prePadData_.rgdwPOV[0] <= 13500) { preFlag = 2; }// 9000
-		if (prePadData_.rgdwPOV[0] > 13500 && prePadData_.rgdwPOV[0] <= 22500) { preFlag = 3; }// 18000
-		if (prePadData_.rgdwPOV[0] > 22500 && prePadData_.rgdwPOV[0] <= 31500) { preFlag = 4; }// 27000
-	}
-
-	if (padData_.rgdwPOV[0] == -1) {
-		flag = 0;
-	} else {
-		if (padData_.rgdwPOV[0] > 31500 || padData_.rgdwPOV[0] <= 4500) { flag = 1; }// 0
-		if (padData_.rgdwPOV[0] > 4500 && padData_.rgdwPOV[0] <= 13500) { flag = 2; }// 9000
-		if (padData_.rgdwPOV[0] > 13500 && padData_.rgdwPOV[0] <= 22500) { flag = 3; }// 18000
-		if (padData_.rgdwPOV[0] > 22500 && padData_.rgdwPOV[0] <= 31500) { flag = 4; }// 27000
-	}
-
-	if (preFlag != 1 && flag == 1) { return 1; }
-	if (preFlag != 2 && flag == 2) { return 2; }
-	if (preFlag != 3 && flag == 3) { return 3; }
-	if (preFlag != 4 && flag == 4) { return 4; }
-	return 0;
+	return DirTriggerOn(POVTo4Dir(prePadData_.rgdwPOV[0]), POVTo4Dir(padData_.rgdwPOV[0]));
 }
 
 int InputCore::gamepadDI4DirectionTriggerOff() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (prePadData_.rgdwPOV[0] == -1) {
-		preFlag = 0;
-	} else {
-		if (prePadData_.rgdwPOV[0] > 31500 || prePadData_.rgdwPOV[0] <= 4500) { preFlag = 1; }// 0
-		if (prePadData_.rgdwPOV[0] > 4500 && prePadData_.rgdwPOV[0] <= 13500) { preFlag = 2; }// 9000
-		if (prePadData_.rgdwPOV[0] > 13500 && prePadData_.rgdwPOV[0] <= 22500) { preFlag = 3; }// 18000
-		if (prePadData_.rgdwPOV[0] > 22500 && prePadData_.rgdwPOV[0] <= 31500) { preFlag = 4; }// 27000
-	}
-	if (padData_.rgdwPOV[0] == -1) {
-		flag = 0;
-	} else {
-		if (padData_.rgdwPOV[0] > 31500 || padData_.rgdwPOV[0] <= 4500) { flag = 1; }// 0
-		if (padData_.rgdwPOV[0] > 4500 && padData_.rgdwPOV[0] <= 13500) { flag = 2; }// 9000
-		if (padData_.rgdwPOV[0] > 13500 && padData_.rgdwPOV[0] <= 22500) { flag = 3; }// 18000
-		if (padData_.rgdwPOV[0] > 22500 && padData_.rgdwPOV[0] <= 31500) { flag = 4; }// 27000
-	}
-
-	if (preFlag == 1 && flag != 1) { return 1; }
-	if (preFlag == 2 && flag != 2) { return 2; }
-	if (preFlag == 3 && flag != 3) { return 3; }
-	if (preFlag == 4 && flag != 4) { return 4; }
-	return 0;
+	return DirTriggerOff(POVTo4Dir(prePadData_.rgdwPOV[0]), POVTo4Dir(padData_.rgdwPOV[0]));
 }
 
 int InputCore::gamepadDI8Direction() {
-	if (padData_.rgdwPOV[0] == -1) { return 0; }
-	if (padData_.rgdwPOV[0] > 33750 || padData_.rgdwPOV[0] <= 2250) { return 1; }// 0
-	if (padData_.rgdwPOV[0] > 2250 && padData_.rgdwPOV[0] <= 6750) { return 2; }// 4500
-	if (padData_.rgdwPOV[0] > 6750 && padData_.rgdwPOV[0] <= 11250) { return 3; }// 9000
-	if (padData_.rgdwPOV[0] > 11250 && padData_.rgdwPOV[0] <= 15750) { return 4; }// 13500
-	if (padData_.rgdwPOV[0] > 15750 && padData_.rgdwPOV[0] <= 20250) { return 5; }// 18000
-	if (padData_.rgdwPOV[0] > 20250 && padData_.rgdwPOV[0] <= 24750) { return 6; }// 22500
-	if (padData_.rgdwPOV[0] > 24750 && padData_.rgdwPOV[0] <= 29250) { return 7; }// 27000
-	if (padData_.rgdwPOV[0] > 29250 && padData_.rgdwPOV[0] <= 33750) { return 8; }// 31500
-	return -1;
+	return POVTo8Dir(padData_.rgdwPOV[0]);
 }
 
-
 int InputCore::gamepadDI8DirectionTriggerOn() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (prePadData_.rgdwPOV[0] == -1) {
-		preFlag = 0;
-	} else {
-		if (prePadData_.rgdwPOV[0] > 33750 || prePadData_.rgdwPOV[0] <= 2250) { preFlag = 1; }// 0
-		if (prePadData_.rgdwPOV[0] > 2250 && prePadData_.rgdwPOV[0] <= 6750) { preFlag = 2; }// 4500
-		if (prePadData_.rgdwPOV[0] > 6750 && prePadData_.rgdwPOV[0] <= 11250) { preFlag = 3; }// 9000
-		if (prePadData_.rgdwPOV[0] > 11250 && prePadData_.rgdwPOV[0] <= 15750) { preFlag = 4; }// 13500
-		if (prePadData_.rgdwPOV[0] > 15750 && prePadData_.rgdwPOV[0] <= 20250) { preFlag = 5; }// 18000
-		if (prePadData_.rgdwPOV[0] > 20250 && prePadData_.rgdwPOV[0] <= 24750) { preFlag = 6; }// 22500
-		if (prePadData_.rgdwPOV[0] > 24750 && prePadData_.rgdwPOV[0] <= 29250) { preFlag = 7; }// 27000
-		if (prePadData_.rgdwPOV[0] > 29250 && prePadData_.rgdwPOV[0] <= 33750) { preFlag = 8; }// 31500
-	}
-
-	if (padData_.rgdwPOV[0] == -1) {
-		flag = 0;
-	} else {
-		if (padData_.rgdwPOV[0] > 33750 || padData_.rgdwPOV[0] <= 2250) { flag = 1; }// 0
-		if (padData_.rgdwPOV[0] > 2250 && padData_.rgdwPOV[0] <= 6750) { flag = 2; }// 4500
-		if (padData_.rgdwPOV[0] > 6750 && padData_.rgdwPOV[0] <= 11250) { flag = 3; }// 9000
-		if (padData_.rgdwPOV[0] > 11250 && padData_.rgdwPOV[0] <= 15750) { flag = 4; }// 13500
-		if (padData_.rgdwPOV[0] > 15750 && padData_.rgdwPOV[0] <= 20250) { flag = 5; }// 18000
-		if (padData_.rgdwPOV[0] > 20250 && padData_.rgdwPOV[0] <= 24750) { flag = 6; }// 22500
-		if (padData_.rgdwPOV[0] > 24750 && padData_.rgdwPOV[0] <= 29250) { flag = 7; }// 27000
-		if (padData_.rgdwPOV[0] > 29250 && padData_.rgdwPOV[0] <= 33750) { flag = 8; }// 31500
-	}
-
-	if (preFlag != 1 && flag == 1) { return 1; }
-	if (preFlag != 2 && flag == 2) { return 2; }
-	if (preFlag != 3 && flag == 3) { return 3; }
-	if (preFlag != 4 && flag == 4) { return 4; }
-	if (preFlag != 5 && flag == 5) { return 5; }
-	if (preFlag != 6 && flag == 6) { return 6; }
-	if (preFlag != 7 && flag == 7) { return 7; }
-	if (preFlag != 8 && flag == 8) { return 8; }
-	return 0;
+	return DirTriggerOn(POVTo8Dir(prePadData_.rgdwPOV[0]), POVTo8Dir(padData_.rgdwPOV[0]));
 }
 
 int InputCore::gamepadDI8DirectionTriggerOff() {
-	int preFlag = -1;
-	int flag = -1;
-
-	if (prePadData_.rgdwPOV[0] == -1) {
-		preFlag = 0;
-	} else {
-		if (prePadData_.rgdwPOV[0] > 33750 || prePadData_.rgdwPOV[0] <= 2250) { preFlag = 1; }// 0
-		if (prePadData_.rgdwPOV[0] > 2250 && prePadData_.rgdwPOV[0] <= 6750) { preFlag = 2; }// 4500
-		if (prePadData_.rgdwPOV[0] > 6750 && prePadData_.rgdwPOV[0] <= 11250) { preFlag = 3; }// 9000
-		if (prePadData_.rgdwPOV[0] > 11250 && prePadData_.rgdwPOV[0] <= 15750) { preFlag = 4; }// 13500
-		if (prePadData_.rgdwPOV[0] > 15750 && prePadData_.rgdwPOV[0] <= 20250) { preFlag = 5; }// 18000
-		if (prePadData_.rgdwPOV[0] > 20250 && prePadData_.rgdwPOV[0] <= 24750) { preFlag = 6; }// 22500
-		if (prePadData_.rgdwPOV[0] > 24750 && prePadData_.rgdwPOV[0] <= 29250) { preFlag = 7; }// 27000
-		if (prePadData_.rgdwPOV[0] > 29250 && prePadData_.rgdwPOV[0] <= 33750) { preFlag = 8; }// 31500
-	}
-
-	if (padData_.rgdwPOV[0] == -1) {
-		flag = 0;
-	} else {
-		if (padData_.rgdwPOV[0] > 33750 || padData_.rgdwPOV[0] <= 2250) { flag = 1; }// 0
-		if (padData_.rgdwPOV[0] > 2250 && padData_.rgdwPOV[0] <= 6750) { flag = 2; }// 4500
-		if (padData_.rgdwPOV[0] > 6750 && padData_.rgdwPOV[0] <= 11250) { flag = 3; }// 9000
-		if (padData_.rgdwPOV[0] > 11250 && padData_.rgdwPOV[0] <= 15750) { flag = 4; }// 13500
-		if (padData_.rgdwPOV[0] > 15750 && padData_.rgdwPOV[0] <= 20250) { flag = 5; }// 18000
-		if (padData_.rgdwPOV[0] > 20250 && padData_.rgdwPOV[0] <= 24750) { flag = 6; }// 22500
-		if (padData_.rgdwPOV[0] > 24750 && padData_.rgdwPOV[0] <= 29250) { flag = 7; }// 27000
-		if (padData_.rgdwPOV[0] > 29250 && padData_.rgdwPOV[0] <= 33750) { flag = 8; }// 31500
-	}
-
-	if (preFlag == 1 && flag != 1) { return 1; }
-	if (preFlag == 2 && flag != 2) { return 2; }
-	if (preFlag == 3 && flag != 3) { return 3; }
-	if (preFlag == 4 && flag != 4) { return 4; }
-	if (preFlag == 5 && flag != 5) { return 5; }
-	if (preFlag == 6 && flag != 6) { return 6; }
-	if (preFlag == 7 && flag != 7) { return 7; }
-	if (preFlag == 8 && flag != 8) { return 8; }
-	return 0;
+	return DirTriggerOff(POVTo8Dir(prePadData_.rgdwPOV[0]), POVTo8Dir(padData_.rgdwPOV[0]));
 }
 
 int InputCore::gamepadDIDirectionFloat() {

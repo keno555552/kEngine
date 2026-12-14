@@ -11,7 +11,7 @@ PostProcessRunner::PostProcessRunner() {
 
 /// ==================== SetPass ==================== ///
 
-int PostProcessRunner::SetPassCopy(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassCopy(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -21,7 +21,7 @@ int PostProcessRunner::SetPassCopy(int layer, RenderCommand command) {
 	return layerList_[layer]->AddPass(std::make_unique<CopyPass>(commandGPU));
 }
 
-int PostProcessRunner::SetPassColorGrading(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassColorGrading(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -31,7 +31,7 @@ int PostProcessRunner::SetPassColorGrading(int layer, RenderCommand command) {
 	return layerList_[layer]->AddPass(std::make_unique<ColorGradingPass>(commandGPU));
 }
 
-int PostProcessRunner::SetPassVignette(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassVignette(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -41,7 +41,7 @@ int PostProcessRunner::SetPassVignette(int layer, RenderCommand command) {
 	return layerList_[layer]->AddPass(std::make_unique<VignettePass>(commandGPU));
 }
 
-int PostProcessRunner::SetPassBlur(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassBlur(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -61,7 +61,7 @@ int PostProcessRunner::SetPassBlur(int layer, RenderCommand command) {
 	return handle;
 }
 
-int PostProcessRunner::SetPassOutline(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassOutline(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -81,7 +81,7 @@ int PostProcessRunner::SetPassOutline(int layer, RenderCommand command) {
 	return handle;
 }
 
-int PostProcessRunner::SetPassOutlinePrewittDepth(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassOutlinePrewittDepth(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -91,7 +91,7 @@ int PostProcessRunner::SetPassOutlinePrewittDepth(int layer, RenderCommand comma
 	return layerList_[layer]->AddPass(std::make_unique<OutlinePrewittDepthPass>(commandGPU));
 }
 
-int PostProcessRunner::SetPassDissolve(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassDissolve(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -101,7 +101,7 @@ int PostProcessRunner::SetPassDissolve(int layer, RenderCommand command) {
 	return layerList_[layer]->AddPass(std::make_unique<DissolvePass>(commandGPU, command.dissolveTextureIndex));
 }
 
-int PostProcessRunner::SetPassNoise(int layer, RenderCommand command) {
+int PostProcessRunner::SetPassNoise(int layer, const RenderCommand& command) {
 	/// layerが範囲外の場合、エラーを出す
 	if (LayerCheck(layer)) return -1;
 
@@ -112,7 +112,7 @@ int PostProcessRunner::SetPassNoise(int layer, RenderCommand command) {
 
 }
 
-void PostProcessRunner::SetPassCommand(int layer, int passIndex, RenderCommand command) {
+void PostProcessRunner::SetPassCommand(int layer, int passIndex, const RenderCommand& command) {
 	/// layerとpassIndexが範囲外の場合、エラーを出す
 	PassCheck(layer, passIndex);
 

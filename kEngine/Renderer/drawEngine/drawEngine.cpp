@@ -891,7 +891,7 @@ void DrawEngine::SetRootDescriptorTable(UINT rootParameterIndex, D3D12_GPU_DESCR
 	commandList_->SetGraphicsRootDescriptorTable(rootParameterIndex, descriptorHandle);
 }
 
-void DrawEngine::DrawColorGrading(RenderCommandGPU& renderCommandGPU) {
+void DrawEngine::DrawColorGrading(const RenderCommandGPU& renderCommandGPU) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -919,7 +919,7 @@ void DrawEngine::DrawColorGrading(RenderCommandGPU& renderCommandGPU) {
 
 }
 
-void DrawEngine::DrawVignette(RenderCommandGPU& renderCommandGPU) {
+void DrawEngine::DrawVignette(const RenderCommandGPU& renderCommandGPU) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -947,7 +947,7 @@ void DrawEngine::DrawVignette(RenderCommandGPU& renderCommandGPU) {
 
 }
 
-void DrawEngine::DrawBlur(RenderCommandGPU& renderCommandGPU, KernelDataGPU& kernelData) {
+void DrawEngine::DrawBlur(const RenderCommandGPU& renderCommandGPU, const KernelDataGPU& kernelData) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -979,7 +979,7 @@ void DrawEngine::DrawBlur(RenderCommandGPU& renderCommandGPU, KernelDataGPU& ker
 
 }
 
-void DrawEngine::DrawOutline(RenderCommandGPU& renderCommandGPU) {
+void DrawEngine::DrawOutline(const RenderCommandGPU& renderCommandGPU) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -1010,7 +1010,7 @@ void DrawEngine::DrawOutline(RenderCommandGPU& renderCommandGPU) {
 
 }
 
-void DrawEngine::DrawOutlinePrewittDepth(RenderCommandGPU& renderCommandGPU) {
+void DrawEngine::DrawOutlinePrewittDepth(const RenderCommandGPU& renderCommandGPU) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -1049,7 +1049,7 @@ void DrawEngine::DrawOutlinePrewittDepth(RenderCommandGPU& renderCommandGPU) {
 	std::swap(postProcessRunner_->GetRenderTarget().inputRT, postProcessRunner_->GetRenderTarget().outputRT);
 }
 
-void DrawEngine::DrawDissolve(RenderCommandGPU& renderCommandGPU, int dissolveTextureIndex) {
+void DrawEngine::DrawDissolve(const RenderCommandGPU& renderCommandGPU, int dissolveTextureIndex) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);
@@ -1088,7 +1088,7 @@ void DrawEngine::DrawDissolve(RenderCommandGPU& renderCommandGPU, int dissolveTe
 	std::swap(postProcessRunner_->GetRenderTarget().inputRT, postProcessRunner_->GetRenderTarget().outputRT);
 }
 
-void DrawEngine::DrawNoise(RenderCommandGPU& renderCommandGPU) {
+void DrawEngine::DrawNoise(const RenderCommandGPU& renderCommandGPU) {
 
 	/// RenderTargetを切り替える
 	postProcessRunner_->SetRenderTargetsForDraw(this);

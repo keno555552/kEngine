@@ -13,16 +13,16 @@ public:
 
 	/// ==================== PassList関連 ==================== ///
 	/// 描画チェーンを一つずつ設定する関数
-	int SetPassCopy					(int layer, RenderCommand command = {});
-	int SetPassColorGrading			(int layer, RenderCommand command);
-	int SetPassVignette				(int layer, RenderCommand command);
-	int SetPassBlur					(int layer, RenderCommand command);///未完
-	int SetPassOutline				(int layer, RenderCommand command);///未完
-	int SetPassOutlinePrewittDepth	(int layer, RenderCommand command);
-	int SetPassDissolve				(int layer, RenderCommand command);
-	int SetPassNoise				(int layer, RenderCommand command);
+	int SetPassCopy					(int layer, const RenderCommand& command = {});
+	int SetPassColorGrading			(int layer, const RenderCommand& command);
+	int SetPassVignette				(int layer, const RenderCommand& command);
+	int SetPassBlur					(int layer, const RenderCommand& command);///未完
+	int SetPassOutline				(int layer, const RenderCommand& command);///未完
+	int SetPassOutlinePrewittDepth	(int layer, const RenderCommand& command);
+	int SetPassDissolve				(int layer, const RenderCommand& command);
+	int SetPassNoise				(int layer, const RenderCommand& command);
 
-	void SetPassCommand(int layer, int passIndex, RenderCommand command);
+	void SetPassCommand(int layer, int passIndex, const RenderCommand& command);
 	/// リスト内の指定したパスを消去する、layerがdefault(-1)の場合、全layer消す。
 	void ClearLayer(int layer = -1);
 	/// リスト内の指定したパスを消去する、passIndexの場合、該当layerの全パスを消す。

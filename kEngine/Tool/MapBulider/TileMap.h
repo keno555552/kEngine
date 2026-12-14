@@ -144,7 +144,7 @@ public:
 	///// <param name="type"></param>
 	//void DrawMapWord(TileMapData Map, Vector2 pos, int row, int column, Type type);
 
-	void clipMapTo01(TileMapData Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse);
+	void clipMapTo01(const TileMapData& Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse);
 
 private:
 	TextureStruct textureStruct;
@@ -217,9 +217,9 @@ public:
 	///// <param name="type"></param>
 	//void DrawMapWord(TileMapData Map, Vector2 pos, int row, int column, Type type);
 
-	void clipMap(TileMapData Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse);
+	void clipMap(const TileMapData& Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse);
 
-	void clipMap2D(TileMapData Map, TileMapData* MapSave, int type, int clipNum);
+	void clipMap2D(const TileMapData& Map, TileMapData* MapSave, int type, int clipNum);
 
 private:
 	ColorStruct colorStruct;

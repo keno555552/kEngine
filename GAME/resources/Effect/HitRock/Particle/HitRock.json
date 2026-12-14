@@ -46,7 +46,7 @@
     "isConstantRotation": true,
     "isConstantScale": false,
     "kind": "Particle",
-    "lifetime": 0.5,
+    "lifetime": 1.5,
     "lifetimeRandomness": 0.0,
     "name": "HitRock",
     "objectList": [

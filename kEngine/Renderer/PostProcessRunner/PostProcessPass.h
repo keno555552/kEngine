@@ -7,8 +7,8 @@ class PostProcessPass
 {
 public:
 	virtual void Run(DrawEngine* engine) = 0;
-	virtual void SetCommandGPU(RenderCommandGPU commandGPU) {};
-	virtual void SetKernel(KernelDataGPU kernelData) {};
+	virtual void SetCommandGPU(const RenderCommandGPU& commandGPU) {};
+	virtual void SetKernel(const KernelDataGPU& kernelData) {};
 	std::string GetPassName() { return passName_; }
 
 public:
@@ -21,33 +21,33 @@ protected:
 
 	void RunColorGrading(
 		DrawEngine* engine,
-		RenderCommandGPU command);
+		const RenderCommandGPU& command);
 
 	void RunVignette(
 		DrawEngine* engine,
-		RenderCommandGPU command);
+		const RenderCommandGPU& command);
 
 	void RunBlur(
 		DrawEngine* engine,
-		RenderCommandGPU command,
-		KernelDataGPU kernelData);
+		const RenderCommandGPU& command,
+		const KernelDataGPU& kernelData);
 
 	void RunOutline(
 		DrawEngine* engine,
-		RenderCommandGPU command);
+		const RenderCommandGPU& command);
 
 	void RunOutlinePrewittDepth(
 		DrawEngine* engine,
-		RenderCommandGPU command);
+		const RenderCommandGPU& command);
 
 	void RunDissolve(
 		DrawEngine* engine,
-		RenderCommandGPU command,
+		const RenderCommandGPU& command,
 		int dissolveTextureIndex);
 
 	void RunNoise(
 		DrawEngine* engine,
-		RenderCommandGPU command);
+		const RenderCommandGPU& commandGPU);
 
 	std::string passName_{ "defaultPass" };
 };
@@ -55,34 +55,34 @@ protected:
 /// ==================  調試中　================== ///
 class CopyPass : public PostProcessPass {
 public:
-	CopyPass(RenderCommandGPU commandGPU);
+	CopyPass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
 };
 
 class ColorGradingPass : public PostProcessPass {
 public:
-	ColorGradingPass(RenderCommandGPU commandGPU);
+	ColorGradingPass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
 public:
 	RenderCommandGPU commandGPU_{};
 };
 
 class VignettePass : public PostProcessPass {
 public:
-	VignettePass(RenderCommandGPU commandGPU);
+	VignettePass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
 public:
 	RenderCommandGPU commandGPU_{};
 };
 
 class BlurPass : public PostProcessPass {
 public:
-	BlurPass(RenderCommandGPU commandGPU);
+	BlurPass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
-	void SetKernel(KernelDataGPU kernelData)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
+	void SetKernel(const KernelDataGPU& kernelData)override;
 public:
 	RenderCommandGPU commandGPU_{};
 	KernelDataGPU kernelData_{};
@@ -91,10 +91,10 @@ public:
 
 class OutlinePass : public PostProcessPass {
 public:
-	OutlinePass(RenderCommandGPU commandGPU);
+	OutlinePass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
-	void SetKernel(KernelDataGPU kernelData)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
+	void SetKernel(const KernelDataGPU& kernelData)override;
 public:
 	RenderCommandGPU commandGPU_{};
 	KernelDataGPU kernelData_{};
@@ -103,18 +103,18 @@ public:
 
 class OutlinePrewittDepthPass : public PostProcessPass {
 public:
-	OutlinePrewittDepthPass(RenderCommandGPU commandGPU);
+	OutlinePrewittDepthPass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
 public:
 	RenderCommandGPU commandGPU_{};
 };
 
 class DissolvePass : public PostProcessPass {
 public:
-	DissolvePass(RenderCommandGPU commandGPU, int dissolveTextureIndex);
+	DissolvePass(const RenderCommandGPU& commandGPU, int dissolveTextureIndex);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
 public:
 	RenderCommandGPU commandGPU_{};
 	int dissolveTextureIndex_{};
@@ -122,9 +122,9 @@ public:
 
 class NoisePass : public PostProcessPass {
 public:
-	NoisePass(RenderCommandGPU commandGPU);
+	NoisePass(const RenderCommandGPU& commandGPU);
 	void Run(DrawEngine* engine)override;
-	void SetCommandGPU(RenderCommandGPU commandGPU)override;
+	void SetCommandGPU(const RenderCommandGPU& commandGPU)override;
 public:
 	RenderCommandGPU commandGPU_{};
 };

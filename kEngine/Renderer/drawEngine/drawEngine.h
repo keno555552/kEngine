@@ -256,13 +256,13 @@ private:
 	void SetRootDescriptorTable(UINT rootParameterIndex, D3D12_GPU_DESCRIPTOR_HANDLE descriptorHandle);
 
 	/// PostProcess群
-	void DrawColorGrading(RenderCommandGPU& renderCommandGPU);
-	void DrawVignette(RenderCommandGPU& renderCommandGPU);
-	void DrawBlur(RenderCommandGPU& renderCommandGPU, KernelDataGPU& kernelData);
-	void DrawOutline(RenderCommandGPU& renderCommandGPU);
-	void DrawOutlinePrewittDepth(RenderCommandGPU& renderCommandGPU);
-	void DrawDissolve(RenderCommandGPU& renderCommandGPU, int dissolveTextureIndex);
-	void DrawNoise(RenderCommandGPU& renderCommandGPU);
+	void DrawColorGrading(const RenderCommandGPU& renderCommandGPU);
+	void DrawVignette(const RenderCommandGPU& renderCommandGPU);
+	void DrawBlur(const RenderCommandGPU& renderCommandGPU, const KernelDataGPU& kernelData);
+	void DrawOutline(const RenderCommandGPU& renderCommandGPU);
+	void DrawOutlinePrewittDepth(const RenderCommandGPU& renderCommandGPU);
+	void DrawDissolve(const RenderCommandGPU& renderCommandGPU, int dissolveTextureIndex);
+	void DrawNoise(const RenderCommandGPU& renderCommandGPU);
 	/// RenderCopy(描画内容をそのまま描画する、最後の処理)
 	void DrawRenderCopy();
 	/// Offscreen描画関数

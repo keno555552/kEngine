@@ -6,8 +6,16 @@
 
 namespace {
 	const char* kTileTypeNames[MAX_TYPE] = {
-		"None", "Air", "Grass", "Earth", "Rock",
-		"Iron", "Gold", "Diamond", "MonsterSpawner", "DungeonDoor",
+		"None",
+		"Air",
+		"Grass", 
+		"Earth",
+		"Rock",
+		"Iron", 
+		"Gold",
+		"Diamond",
+		"MonsterSpawner",
+		"DungeonDoor",
 	};
 
 	std::string ToLower(std::string s) {
@@ -362,7 +370,7 @@ void TextureMatcher::Init(int texture,
 //	}
 //}
 
-void TextureMatcher::clipMapTo01(TileMapData Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse) {
+void TextureMatcher::clipMapTo01(const TileMapData& Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse) {
 	int T1 = type, T2 = type2;
 	if (isReverse) { T1 = type2, T2 = type; }
 	for (int Row = 0; Row < Map.Row.size(); Row++) {
@@ -464,7 +472,7 @@ void ColorMatcher::Init(
 //	}
 //}
 
-void ColorMatcher::clipMap(TileMapData Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse) {
+void ColorMatcher::clipMap(const TileMapData& Map, TileMapData* MapSave, int type, int type2, int clipNum, bool isReverse) {
 	int T1 = type, T2 = type2;
 	if (isReverse) { T1 = type2, T2 = type; }
 	for (int Row = 0; Row < Map.Row.size(); Row++) {
@@ -474,7 +482,7 @@ void ColorMatcher::clipMap(TileMapData Map, TileMapData* MapSave, int type, int 
 	}
 }
 
-void ColorMatcher::clipMap2D(TileMapData Map, TileMapData* MapSave, int type, int clipNum) {
+void ColorMatcher::clipMap2D(const TileMapData& Map, TileMapData* MapSave, int type, int clipNum) {
 	for (int Row = 0; Row < Map.Row.size(); Row++) {
 		for (int Col = 0; Col < Map.Row[Row].size(); Col++) {
 			if (Map.Row[Row][Col] == clipNum) { MapSave->Row[Row][Col] = type; }

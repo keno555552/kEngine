@@ -22,8 +22,8 @@ public:
 	/// リスト内の指定した層のパスの名前を取得する。
 	std::string GetPassName(int passIndex);
 	/// リスト内の指定した層のパスの内容を設定する。
-	void SetPassCommandGPU(int passIndex, RenderCommandGPU commandGPU);
-	void SetPassKernelGPU(int passIndex, KernelDataGPU kernelData);
+	void SetPassCommandGPU(int passIndex, const RenderCommandGPU& commandGPU);
+	void SetPassKernelGPU(int passIndex, const KernelDataGPU& kernelData);
 
 	int GetPassCount() { return static_cast<int>(passList_.size()); }
 

@@ -17,11 +17,6 @@ std::string MapProgramAdapter::LoadCompile(const std::string& filePath) {
 
 	nlohmann::json nodesJson = file["nodes"];
 
-	// 這裡你可以選擇：
-	// 1. 直接回傳 JSON 字串（最簡單）
-	// 2. 重建 Node 結構（之後 Blender 也會用）
-
-	// 目前先回傳 JSON 字串（你最需要的）
 	return nodesJson.dump(4);
 }
 
@@ -59,44 +54,8 @@ void MapProgramAdapter::SaveCompile(const std::string& code,
 
 	for (auto* n : nodes) {
 		nlohmann::json item;
-		item["type"] = n->type;
-
-		if (n->type == "call") {
-			auto* cn = static_cast<CallNode*>(n);
-			item["func"] = cn->func;
-
-			nlohmann::json args = nlohmann::json::array();
-			for (auto& a : cn->args) {
-				args.push_back(ExpressionToJson(a)); // 之後改成 ExpressionNode
-			}
-			item["args"] = args;
-		} else if (n->type == "assign") {
-			auto* an = static_cast<AssignNode*>(n);
-			item["var"] = an->varName;
-			item["expr"] = ExpressionToJson(an->expr);
-		} else if (n->type == "for") {
-			auto* fn = static_cast<ForNode*>(n);
-			item["init"] = ExpressionToJson(fn->initExpr);
-			item["cond"] = ExpressionToJson(fn->condExpr);
-			item["inc"] = ExpressionToJson(fn->incExpr);
-
-			item["body"] = BodyToJson(fn->body);
-			// 之後補 body AST
-		} else if (n->type == "if") {
-			auto* in = static_cast<IfNode*>(n);
-
-			item["cond"] = ExpressionToJson(in->condExpr);
-			item["then"] = BodyToJson(in->thenBody);
-			item["else"] = BodyToJson(in->elseBody);
-		}
-
-		nodeJson.push_back(item);
+		file["nodes"] = BodyToJson(nodes);
 	}
-	file["nodes"] = nodeJson;
-
-	file["debug_tokens"] = tokens;
-	file["debug_sentences"] = sentences;
-
 
 	// 寫入檔案
 	std::ofstream out(path);
@@ -161,14 +120,12 @@ void MapProgramAdapter::ExecuteNode(Node* node, RuntimeContext& ctx) {
 		auto* cn = static_cast<CallNode*>(node);
 
 		if (cn->func == "setTile") {
-			if (cn->func == "setTile") {
 
-				int x = EvaluateExpression(cn->args[0], ctx);
-				int y = EvaluateExpression(cn->args[1], ctx);
-				int type = EvaluateExpression(cn->args[2], ctx);
+			int x = EvaluateExpression(cn->args[0], ctx);
+			int y = EvaluateExpression(cn->args[1], ctx);
+			int type = EvaluateExpression(cn->args[2], ctx);
 
-				ctx.map->Row[y][x] = type;
-			}
+			ctx.map->Row[y][x] = type;
 		}
 	} else if (node->type == "assign") {
 		auto* an = static_cast<AssignNode*>(node);

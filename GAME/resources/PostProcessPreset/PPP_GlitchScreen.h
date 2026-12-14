@@ -12,7 +12,7 @@ public:
 	RenderCommand* GetBlurCommand() { return &blurCommand_; }
 	RenderCommand* GetVignetteCommand() { return &vignetteCommand_; }
 
-	void UpdateNoiseCommand(RenderCommand command) { noiseCommand_ = command; }
+	void UpdateNoiseCommand(const RenderCommand& command) { noiseCommand_ = command; }
 	void Update();
 
 	void OffAllPass();
